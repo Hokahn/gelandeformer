@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Geländeformer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<aside id="panel">
+  <header>
+    <h1>Geländeformer</h1>
+    <nav id="tabs">
+      <button data-mode="kerze" class="active">Kerzenhalter</button>
+      <button data-mode="eis">Eiswürfelform</button>
+      <button data-mode="linien">Höhenlinien</button>
+    </nav>
+  </header>
+  <div id="scroll">
+    <section class="group">
+      <label class="row">Höhendaten
+        <select id="source"></select>
+      </label>
+      <form id="search" class="row">
+        <input id="q" placeholder="Ort oder Berg suchen …">
+        <button>Suchen</button>
+      </form>
+      <p class="hint" id="hint"></p>
+    </section>
+    <section class="group" id="fields"></section>
+    <section class="group" id="extra"></section>
+  </div>
+  <footer>
+    <button id="go" class="primary">Generieren</button>
+    <div id="status"></div>
+  </footer>
+</aside>
+<main>
+  <div id="map"></div>
+  <div id="result" hidden>
+    <div class="bar"><strong>Ergebnis</strong><span id="rinfo"></span><button id="ropen">Ordner öffnen</button><button id="rclose" title="Schliessen">✕</button></div>
+    <div class="body"><img id="rimg" alt="Vorschau"><div id="rfiles"></div></div>
+  </div>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

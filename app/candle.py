@@ -1,0 +1,166 @@
+"""Mode 1: terrain candle holder cast in concrete - one-piece inverted print mold."""
+import os, json
+import numpy as np
+import manifold3d as m3
+from scipy import signal
+import matplotlib; matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from matplotlib.colors import LightSource
+
+from common import (outline_mm, half_extent, cross_section, drafted_prism, Terrain, quarter_drop,
+                    heightfield, save_stl, on_bed, hole_solid)
+
+DEFAULTS = dict(
+    lon=7.996, lat=46.565, shape='circle', n=6, rot=0.0, size_w=160.0, size_h=120.0,
+    scale_den=56250.0, exag_mode='fixed', exag=1.25, total_h=70.0, base=10.0,
+    candles=[], fillet=2.0, draft=1.5, wall=3.0, floor=2.0, grid=0.2, source='auto',
+    pad_rim=5.0, blend=8.0, min_bottom=8.0,
+)
+
+
+def _setup(p, grid, log):
+    poly = outline_mm(p['shape'], p['size_w'], p['size_h'], int(p['n']), p['rot'])
+    hx, hy = half_extent(poly)
+    ext = max(hx, hy) + p['wall'] + 4
+    grid = max(grid, 2 * ext / 1400)  # shortcut: caps the mesh at ~2M triangles; raise for huge prints
+    T = Terrain(p['lon'], p['lat'], p['scale_den'], ext, ext, grid, p['source'], log)
+    inside = T.mask(poly)
+    return poly, T, inside
+
+
+def _surface(p, T, inside):
+    el = T.elev
+    lo, hi = float(el[inside].min()), float(el[inside].max())
+    if p['exag_mode'] == 'auto':
+        sv = (p['total_h'] - p['base']) / max(hi - lo, 1.0)
+    else:
+        sv = T.s * p['exag']
+    return p['base'] + (el - lo) * sv, lo, hi, sv
+
+
+def auto_place(p, log=print):
+    """Best spots for all candles: flat, low, inside the outline and apart from each other."""
+    p = {**DEFAULTS, **p}
+    poly, T, inside = _setup(p, 1.0, log)
+    H, *_ = _surface(p, T, inside)
+    dist = T.edge_dist(inside)
+    placed, out = [], []
+    for c in p['candles']:
+        pr = c['d'] / 2 + p['pad_rim']
+        k = int(np.ceil(pr / T.g))
+        yy, xx = np.mgrid[-k:k + 1, -k:k + 1]
+        ker = (xx ** 2 + yy ** 2 <= k * k).astype(float); ker /= ker.sum()
+        m = signal.fftconvolve(H, ker, 'same'); m2 = signal.fftconvolve(H * H, ker, 'same')
+        sd = np.sqrt(np.maximum(m2 - m * m, 0))
+        score = sd + 0.15 * (m - H[inside].min())
+        ok = dist >= pr + p['blend'] * 0.5 + 2
+        for (px, py, r) in placed:
+            ok &= np.hypot(T.X - px, T.Y - py) >= r + pr + 4
+        if not ok.any():
+            raise ValueError('Kein Platz mehr für eine weitere Kerze. Kleinere Kerzen oder grössere Form wählen.')
+        i = np.argmin(np.where(ok, score, np.inf))
+        px, py = T.X.flat[i], T.Y.flat[i]
+        placed.append((px, py, pr))
+        lon, lat = T.mm_to_ll(px, py)
+        out.append({**c, 'lon': lon, 'lat': lat})
+    return out
+
+
+def generate(p, out_dir, log=print):
+    p = {**DEFAULTS, **p}
+    os.makedirs(out_dir, exist_ok=True)
+    rho = p['fillet']; tan = np.tan(np.radians(p['draft']))
+    log('Höhendaten laden ...')
+    poly, T, inside = _setup(p, p['grid'], log)
+    H, lo, hi, sv = _surface(p, T, inside)
+
+    # candle pads: flatten, blend, keep enough concrete under each hole
+    holes = []
+    for c in p['candles']:
+        px, py = T.ll_to_mm(c['lon'], c['lat'])
+        rp = np.hypot(T.X - px, T.Y - py)
+        pr = c['d'] / 2 + p['pad_rim']
+        pad = rp <= pr
+        if not (pad & inside).any():
+            raise ValueError('Eine Kerze liegt ausserhalb der Form.')
+        h_pad = max(float(np.median(H[pad])), c['depth'] + p['min_bottom'])
+        t = np.clip((rp - pr) / p['blend'], 0, 1); t = t * t * (3 - 2 * t)
+        H = h_pad * (1 - t) + H * t
+        holes.append((px, py, h_pad, c['d'], c['depth'], rp))
+    Hmax = float(H[inside].max())
+
+    # R fillets: outer rim (outline offset by the draft at the local height) and every hole rim
+    d_edge = T.edge_dist(inside) + (Hmax + 1 - H) * tan
+    drop = quarter_drop(d_edge, rho)
+    for px, py, h_pad, d, depth, rp in holes:
+        drop = np.maximum(drop, quarter_drop(rp - (d + 0.6) / 2, rho))
+    H = H - drop
+    Hmax = float(H[inside].max())
+    log(f'Gelände: {lo:.0f}–{hi:.0f} m, Überhöhung {sv / T.s:.2f}x, Höhe {Hmax:.1f} mm')
+
+    log('Volumenmodell rechnen ...')
+    cs = cross_section(poly, rho)
+    hf = heightfield(T.X, T.Y, H, -1.0)
+    outline = drafted_prism(cs, -1, Hmax + 2, (Hmax + 2) * tan, 0)
+    concrete = hf ^ outline
+    for px, py, h_pad, d, depth, rp in holes:
+        concrete = concrete - hole_solid(d, d + 0.6, depth, rho).translate((px, py, h_pad - depth))
+
+    # mold: concrete upside down (rotation about x keeps it readable after demolding), wall top = fill level
+    L = p['floor'] + Hmax
+    inv = concrete.rotate((180, 0, 0)).translate((0, 0, L))
+    outer = drafted_prism(cs, 0, L, p['wall'], p['wall'] + (L + 1) * tan)
+    mold = outer - inv
+    if mold.status() != m3.Error.NoError or mold.volume() <= 0:
+        raise RuntimeError(f'Geometriefehler: {mold.status()}')
+
+    files = {}
+    log('STL schreiben ...')
+    save_stl(mold, f'{out_dir}/Form.stl'); files['Form (drucken)'] = 'Form.stl'
+    save_stl(on_bed(concrete), f'{out_dir}/Vorschau_Giessling.stl'); files['Giessling (Vorschau)'] = 'Vorschau_Giessling.stl'
+
+    vol = concrete.volume() / 1000
+    info = dict(Massstab=f"1:{p['scale_den']:.0f}", Ueberhoehung=round(sv / T.s, 2), Hoehe_mm=round(Hmax, 1),
+                Formhoehe_mm=round(L, 1), Gelaende_m=f'{lo:.0f}–{hi:.0f}', Volumen_cm3=round(vol),
+                Gewicht_Beton_kg=round(vol * 2.3 / 1000, 2), Kerzen=len(holes))
+    _preview(T, H, inside, poly, holes, info, out_dir)
+    files['Vorschau'] = 'Vorschau.png'
+    json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w'), indent=1, ensure_ascii=False)
+    return dict(files=files, info=info, preview='Vorschau.png')
+
+
+def _preview(T, H, inside, poly, holes, info, out_dir):
+    Hc = H.copy()
+    for px, py, h_pad, d, depth, rp in holes:
+        Hc[rp <= d / 2] = h_pad - depth
+    Hn = np.where(inside, Hc, np.nan)
+    fig = plt.figure(figsize=(16, 8), dpi=80)
+    ax = fig.add_subplot(1, 2, 1)
+    hs = LightSource(315, 40).hillshade(np.nan_to_num(Hn, nan=0), vert_exag=1, dx=T.g, dy=T.g); hs[np.isnan(Hn)] = 1
+    ext = [T.X[0, 0], T.X[0, -1], T.Y[-1, 0], T.Y[0, 0]]
+    ax.imshow(hs, cmap='gray', vmin=0, vmax=1, extent=ext)
+    pp = np.vstack([poly, poly[:1]]); ax.plot(pp[:, 0], pp[:, 1], color='#d0d', lw=2)
+    a = np.linspace(0, 2 * np.pi, 100)
+    for px, py, h_pad, d, depth, rp in holes:
+        ax.plot(px + d / 2 * np.cos(a), py + d / 2 * np.sin(a), color='#0bd', lw=2)
+    ax.set_title('Draufsicht Giessling (Norden oben, mm)'); ax.set_aspect('equal')
+    ax2 = fig.add_subplot(1, 2, 2, projection='3d')
+    st = max(1, int(Hn.shape[0] / 220))
+    Xs, Ys, Zs = T.X[::st, ::st], T.Y[::st, ::st], Hn[::st, ::st]
+    ls = LightSource(315, 45)
+    rgb = ls.shade(np.nan_to_num(Zs, nan=0), plt.cm.gray, vert_exag=1, blend_mode='soft', vmin=-60, vmax=float(np.nanmax(Zs)) + 20)
+    ax2.plot_surface(Xs, Ys, Zs, facecolors=rgb, rstride=1, cstride=1, linewidth=0, antialiased=False, shade=False)
+    r = max(abs(e) for e in ext)
+    ax2.set_xlim(-r, r); ax2.set_ylim(-r, r); ax2.set_zlim(0, r); ax2.set_box_aspect((1, 1, .5)); ax2.view_init(35, -60); ax2.set_axis_off()
+    ax2.set_title('  '.join(f'{k}: {v}' for k, v in info.items() if k in ('Massstab', 'Ueberhoehung', 'Hoehe_mm', 'Gewicht_Beton_kg')), fontsize=10)
+    plt.tight_layout(); plt.savefig(f'{out_dir}/Vorschau.png'); plt.close(fig)
+
+
+if __name__ == '__main__':
+    # self-check: reproduce the Eiger/Mönch/Jungfrau holder (coarse) with one auto-placed candle
+    p = dict(lon=7.9963, lat=46.5655, grid=0.8, candles=[dict(d=40, depth=15)])
+    p['candles'] = auto_place(p)
+    print(p['candles'])
+    r = generate(p, '../ausgabe/_test_kerze')
+    print(r['info'])
+    assert r['info']['Hoehe_mm'] > 40

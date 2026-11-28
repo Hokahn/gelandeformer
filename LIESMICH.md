@@ -1,0 +1,39 @@
+# Geländeformer
+
+Gelände von überall auf der Welt als Giessform, Eiswürfelform oder Höhenlinien-SVG.
+
+## Starten
+
+Doppelklick auf **Start.bat**. Beim ersten Start wird eine Python-Umgebung eingerichtet (ein paar Minuten, braucht Python 3.10+ von python.org). Danach öffnet sich die App im Browser (http://127.0.0.1:8765). Das schwarze Fenster offen lassen; zum Beenden schliessen.
+
+Alle Ergebnisse landen im Ordner `ausgabe/`, je Durchgang ein Unterordner mit Datum und Uhrzeit. Darin liegt auch `einstellungen.json` mit allen verwendeten Werten.
+
+## Höhendaten
+
+| Quelle | Gebiet | Auflösung |
+|---|---|---|
+| Automatisch | swisstopo in der Schweiz, sonst Copernicus | |
+| swisstopo swissALTI3D | Schweiz | 2 m |
+| Copernicus GLO-30 | weltweit | 30 m |
+| AWS Terrain Tiles | weltweit, schnell | je nach Gebiet 5–30 m |
+
+Heruntergeladene Daten werden in `cache/` gespeichert, der zweite Durchgang im selben Gebiet ist schnell. Fehlen Daten (z. B. ausserhalb der Schweiz bei swisstopo), wird automatisch mit Copernicus ergänzt.
+Gipfelnamen kommen von Wikidata, als Ersatz von OpenStreetMap.
+
+## Modi
+
+**Kerzenhalter** – einteilige Form für Beton/Zement, Gelände kopfüber am Formboden. Form (Kreis, N-Eck, Rechteck), Grösse, Massstab, Überhöhung (fix oder automatisch aus der Gesamthöhe), beliebig viele Kerzen frei platzierbar oder automatisch an flache, tiefe Stellen. Alle Kanten (Rand, Lochrand, Lochboden, Ecken) sind gerundet. Ausgabe: `Form.stl`, Vorschau des Giesslings als STL und Bild.
+
+**Eiswürfelform** – Silikonform mit 4, 6 oder 8 Würfeln. Berge mit „+ Berg“ hinzufügen (springt auf den nächsten Gipfel), Massstab pro Berg mit dem rosa Punkt oder als Zahl. Überhöhung automatisch (passend zur Würfelhöhe) oder fix. Ausgabe: Aussenform, PETG-Rahmen und Kern als STL, dazu Silikon-Vorschau und Bild.
+
+**Höhenlinien** – SVG in Millimetern für LightBurn, Layer nach Farbe: Linien schwarz, Hauptlinien blau, Beschriftung magenta, Gipfel rot, Umriss grün. Offen (Linien) oder geschlossen (jede Linie als Kontur mit wählbarer Breite). Abstand in Meter oder Fuss, Hauptlinien, Beschriftung in Meter/Fuss/keine, Gipfel mit oder ohne Höhe, Gipfel in der Tabelle an- und abwählen. Zusätzlich eine 16-bit-Höhenkarte als PNG.
+
+## Bedienung auf der Karte
+
+- Klick auf die Karte: Mitte setzen (Eiswürfel: aktiven Berg verschieben)
+- Rosa Punkt am Rand ziehen: Grösse auf der Karte bzw. Massstab ändern
+- Blaue Punkte: Kerzen verschieben
+- Suche oben: Ort oder Berg finden
+- Ebenen-Knopf oben rechts: OpenTopoMap, OpenStreetMap, swisstopo Karte oder Luftbild
+
+Die Einstellungen werden im Browser gespeichert und beim nächsten Start wiederhergestellt.

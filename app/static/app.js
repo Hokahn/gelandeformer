@@ -1,0 +1,431 @@
+// Geländeformer GUI: map selection, settings, job polling.
+const $ = s => document.querySelector(s);
+const M_LAT = 111320;
+let D = null;                 // server defaults
+let mode = 'kerze';
+let S = {};                   // state per mode
+const STORE = 'gelaendeformer-v1';
+
+// ---------------------------------------------------------------- map
+const map = L.map('map', { zoomControl: true }).setView([46.565, 7.996], 12);
+const base = {
+  'OpenTopoMap': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)' }),
+  'OpenStreetMap': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }),
+  'swisstopo Landeskarte': L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 19, attribution: '© swisstopo' }),
+  'swisstopo Luftbild': L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, attribution: '© swisstopo' }),
+};
+base['OpenTopoMap'].addTo(map);
+L.control.layers(base).addTo(map);
+L.control.scale({ imperial: false }).addTo(map);
+const layer = L.layerGroup().addTo(map);
+
+const toLL = (c, x, y) => [c.lat + y / M_LAT, c.lon + x / (M_LAT * Math.cos(c.lat * Math.PI / 180))];
+const toM = (c, lat, lon) => [(lon - c.lon) * M_LAT * Math.cos(c.lat * Math.PI / 180), (lat - c.lat) * M_LAT];
+const dot = (cls, size = 14) => L.divIcon({ className: cls, iconSize: [size, size] });
+
+// outline in mm, same as common.outline_mm on the server
+function outlineMM(p) {
+  let pts = [];
+  if (p.shape === 'circle') for (let i = 0; i < 128; i++) { const a = i / 128 * 2 * Math.PI; pts.push([Math.cos(a) * p.size_w / 2, Math.sin(a) * p.size_w / 2]); }
+  else if (p.shape === 'ngon') for (let i = 0; i < p.n; i++) { const a = Math.PI / 2 + i * 2 * Math.PI / p.n; pts.push([Math.cos(a) * p.size_w / 2, Math.sin(a) * p.size_w / 2]); }
+  else { const w = p.size_w / 2, h = p.size_h / 2; pts = [[-w, -h], [w, -h], [w, h], [-w, h]]; }
+  const r = p.rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+  return pts.map(([x, y]) => [x * c + y * s, -x * s + y * c]);
+}
+function inPoly(pt, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+// ---------------------------------------------------------------- fields
+const SHAPE = { key: 'shape', label: 'Form', type: 'select', options: { circle: 'Kreis', ngon: 'N-Eck', rect: 'Rechteck' } };
+const F = {
+  kerze: [
+    ['Form', [
+      { ...SHAPE, options: { circle: 'Kreis', ngon: 'N-Eck', rect: 'Rechteck' } },
+      { key: 'n', label: 'Anzahl Ecken', type: 'num', step: 1, min: 3, show: p => p.shape === 'ngon' },
+      { key: 'size_w', label: p => p.shape === 'rect' ? 'Breite' : 'Durchmesser', type: 'num', unit: 'mm' },
+      { key: 'size_h', label: 'Tiefe', type: 'num', unit: 'mm', show: p => p.shape === 'rect' },
+      { key: 'rot', label: 'Drehung', type: 'num', unit: '°', show: p => p.shape !== 'circle' },
+      { key: 'scale_den', label: 'Massstab 1:', type: 'num', step: 500 },
+    ]],
+    ['Höhe', [
+      { key: 'exag_mode', label: 'Überhöhung', type: 'select', options: { fixed: 'fix', auto: 'automatisch (aus Gesamthöhe)' } },
+      { key: 'exag', label: 'Überhöhungsfaktor', type: 'num', step: 0.05, unit: '×', disabled: p => p.exag_mode === 'auto' },
+      { key: 'total_h', label: 'Gesamthöhe', type: 'num', unit: 'mm', disabled: p => p.exag_mode !== 'auto' },
+      { key: 'base', label: 'Sockel unter tiefstem Punkt', type: 'num', unit: 'mm' },
+    ]],
+    ['Form-Details', [
+      { key: 'fillet', label: 'Rundungen', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'draft', label: 'Entformschräge', type: 'num', step: 0.5, unit: '°' },
+      { key: 'wall', label: 'Wandstärke Form', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'floor', label: 'Boden unter höchstem Gipfel', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'grid', label: 'Auflösung', type: 'num', step: 0.05, unit: 'mm' },
+    ]],
+  ],
+  eis: [
+    ['Würfel', [
+      { key: 'count', label: 'Anzahl Würfel', type: 'select', options: { 4: '4 (2×2)', 6: '6 (3×2)', 8: '8 (4×2)' } },
+      { key: 'cube_d', label: 'Durchmesser', type: 'num', unit: 'mm' },
+      { key: 'cube_h', label: 'Gesamthöhe', type: 'num', unit: 'mm' },
+      { key: 'base', label: 'Sockel unter tiefstem Punkt', type: 'num', unit: 'mm' },
+      { key: 'exag_mode', label: 'Überhöhung', type: 'select', options: { auto: 'automatisch', fixed: 'fix' } },
+      { key: 'exag', label: 'Überhöhungsfaktor', type: 'num', step: 0.05, unit: '×', disabled: p => p.exag_mode === 'auto' },
+      { key: 'max_auto_exag', label: 'max. automatisch', type: 'num', step: 0.1, unit: '×', disabled: p => p.exag_mode !== 'auto' },
+    ]],
+    ['Form-Details', [
+      { key: 'fillet', label: 'Rundungen', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'draft', label: 'Entformschräge', type: 'num', step: 0.5, unit: '°' },
+      { key: 'wall', label: 'Silikonwand', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'floor', label: 'Silikonboden', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'gap', label: 'Abstand zwischen Würfeln', type: 'num', unit: 'mm' },
+      { key: 'label', label: 'Gravur im Rahmen', type: 'text' },
+      { key: 'grid', label: 'Auflösung', type: 'num', step: 0.05, unit: 'mm' },
+    ]],
+  ],
+  linien: [
+    ['Ausschnitt', [
+      SHAPE,
+      { key: 'n', label: 'Anzahl Ecken', type: 'num', step: 1, min: 3, show: p => p.shape === 'ngon' },
+      { key: 'size_w', label: p => p.shape === 'rect' ? 'Breite (X)' : 'Durchmesser', type: 'num', unit: 'mm' },
+      { key: 'size_h', label: 'Höhe (Y)', type: 'num', unit: 'mm', show: p => p.shape === 'rect' },
+      { key: 'rot', label: 'Drehung', type: 'num', unit: '°', show: p => p.shape !== 'circle' },
+      { key: 'scale_den', label: 'Massstab 1:', type: 'num', step: 1000 },
+    ]],
+    ['Höhenlinien', [
+      { key: 'unit', label: 'Einheit Abstand', type: 'select', options: { m: 'Meter', ft: 'Fuss' } },
+      { key: 'interval', label: 'Abstand', type: 'num', unit: p => p.unit },
+      { key: 'major_every', label: 'Hauptlinie jede n-te (0 = keine)', type: 'num', step: 1, min: 0 },
+      { key: 'labels', label: 'Beschriftung', type: 'select', options: { m: 'Meter', ft: 'Fuss', none: 'keine' } },
+      { key: 'style', label: 'Linien', type: 'select', options: { open: 'offen (Gravur/Schnitt)', closed: 'geschlossen (Kontur)' } },
+      { key: 'line_w', label: 'Linienbreite', type: 'num', step: 0.05, unit: 'mm', show: p => p.style === 'closed' },
+      { key: 'major_w', label: 'Breite Hauptlinien', type: 'num', step: 0.05, unit: 'mm', show: p => p.style === 'closed' },
+      { key: 'smooth', label: 'Glättung', type: 'num', step: 0.5 },
+      { key: 'font_mm', label: 'Schriftgrösse', type: 'num', step: 0.5, unit: 'mm' },
+    ]],
+    ['Gipfel', [
+      { key: 'show_peaks', label: 'Gipfel anzeigen', type: 'check' },
+      { key: 'show_ele', label: 'Höhe neben dem Namen', type: 'check', show: p => p.show_peaks },
+    ]],
+  ],
+};
+
+function val(f, p, k) { return typeof f[k] === 'function' ? f[k](p) : f[k]; }
+
+function renderFields() {
+  const p = S[mode], box = $('#fields');
+  box.innerHTML = '';
+  for (const [title, fields] of F[mode]) {
+    const g = document.createElement('div');
+    g.innerHTML = `<h3>${title}</h3>`;
+    for (const f of fields) {
+      if (f.show && !f.show(p)) continue;
+      const row = document.createElement('label'); row.className = 'row';
+      row.innerHTML = `<span>${val(f, p, 'label')}</span>`;
+      let el;
+      if (f.type === 'select') {
+        el = document.createElement('select');
+        for (const [k, v] of Object.entries(f.options)) el.add(new Option(v, k));
+        el.value = String(p[f.key]);
+      } else if (f.type === 'check') {
+        el = document.createElement('input'); el.type = 'checkbox'; el.checked = !!p[f.key];
+      } else {
+        el = document.createElement('input'); el.type = f.type === 'text' ? 'text' : 'number';
+        if (f.step) el.step = f.step; if (f.min !== undefined) el.min = f.min;
+        el.value = p[f.key];
+      }
+      if (f.disabled && f.disabled(p)) el.disabled = true;
+      el.onchange = () => {
+        let v = f.type === 'check' ? el.checked : el.value;
+        if (f.type === 'num') v = parseFloat(v);
+        if (f.key === 'count') v = parseInt(v);
+        p[f.key] = v; save(); renderFields(); draw();
+      };
+      row.appendChild(el);
+      const u = val(f, p, 'unit');
+      if (u) { const s = document.createElement('span'); s.className = 'unit'; s.textContent = u; row.appendChild(s); }
+      g.appendChild(row);
+    }
+    box.appendChild(g);
+  }
+  renderExtra();
+}
+
+// ---------------------------------------------------------------- mode-specific lists
+function renderExtra() {
+  const box = $('#extra'), p = S[mode];
+  box.innerHTML = '';
+  if (mode === 'kerze') {
+    box.innerHTML = '<h3>Kerzen</h3>';
+    p.candles.forEach((c, i) => {
+      const it = document.createElement('div'); it.className = 'item';
+      it.innerHTML = `<div class="head"><b>Kerze ${i + 1}</b><span style="flex:1"></span><button title="Entfernen">✕</button></div>
+        <label class="row"><span>Loch-Durchmesser</span><input type="number" step="0.5" value="${c.d}"><span class="unit">mm</span></label>
+        <label class="row"><span>Tiefe</span><input type="number" step="0.5" value="${c.depth}"><span class="unit">mm</span></label>`;
+      const [del] = it.querySelectorAll('button'), [d, dep] = it.querySelectorAll('input');
+      del.onclick = () => { p.candles.splice(i, 1); save(); renderExtra(); draw(); };
+      d.onchange = () => { c.d = parseFloat(d.value); save(); draw(); };
+      dep.onchange = () => { c.depth = parseFloat(dep.value); save(); };
+      box.appendChild(it);
+    });
+    const b = document.createElement('div'); b.className = 'btns';
+    b.innerHTML = '<button id="addc">+ Kerze (Teelicht)</button><button id="addm">+ Maxi-Teelicht</button><button id="autoc">Automatisch platzieren</button>';
+    box.appendChild(b);
+    const add = (d, depth) => { const [x, y] = [0, 0]; p.candles.push({ d, depth, lat: p.lat, lon: p.lon }); save(); renderExtra(); draw(); };
+    $('#addc').onclick = () => add(40, 15);
+    $('#addm').onclick = () => add(60.5, 22);
+    $('#autoc').onclick = autoPlace;
+    hint('Klick auf die Karte setzt die Mitte. Rosa Punkt am Rand ziehen = Grösse/Massstab. Kerzen (blau) frei verschieben.');
+  } else if (mode === 'eis') {
+    box.innerHTML = `<h3>Berge (${p.cubes.length} ausgewählt, ${p.count} Würfel)</h3>`;
+    p.cubes.forEach((c, i) => {
+      const it = document.createElement('div'); it.className = 'item' + (i === p.active ? ' active' : '');
+      const den = 2 * c.radius_m * 1000 / p.cube_d;
+      it.innerHTML = `<div class="head"><input type="text" value="${c.name || ''}" placeholder="Name"><button title="Entfernen">✕</button></div>
+        <label class="row"><span>Massstab 1:</span><input type="number" step="1000" value="${Math.round(den)}"></label>`;
+      const [name, sc] = it.querySelectorAll('input'), [del] = it.querySelectorAll('button');
+      it.onclick = e => { if (p.active !== i) { p.active = i; renderExtra(); draw(); } };
+      name.onchange = () => { c.name = name.value; save(); };
+      sc.onchange = () => { c.radius_m = parseFloat(sc.value) * p.cube_d / 2000; save(); draw(); };
+      del.onclick = e => { e.stopPropagation(); p.cubes.splice(i, 1); p.active = Math.max(0, Math.min(p.active, p.cubes.length - 1)); save(); renderExtra(); draw(); };
+      box.appendChild(it);
+    });
+    const b = document.createElement('div'); b.className = 'btns';
+    b.innerHTML = '<button id="addb">+ Berg in Kartenmitte</button>';
+    box.appendChild(b);
+    $('#addb').onclick = () => addCube(map.getCenter());
+    hint('„+ Berg“ fügt den Gipfel nahe der Kartenmitte hinzu. Klick auf die Karte verschiebt den aktiven Berg. Rosa Punkt ziehen = Massstab. Weniger Berge als Würfel werden wiederholt.');
+  } else {
+    box.innerHTML = '<h3>Gipfel im Ausschnitt</h3>';
+    const b = document.createElement('div'); b.className = 'btns';
+    b.innerHTML = '<button id="loadp">Gipfel laden</button><button id="allp">alle</button><button id="nonep">keine</button>';
+    box.appendChild(b);
+    const wrap = document.createElement('div'); wrap.className = 'tablewrap'; wrap.style.marginTop = '8px';
+    const sortK = p.sortKey || 'ele';
+    const list = [...p.peakList].filter(k => k.inside).sort((a, b) => sortK === 'name' ? a.name.localeCompare(b.name) : (b.ele ?? -1) - (a.ele ?? -1));
+    wrap.innerHTML = `<table><thead><tr><th></th><th data-k="name">Name ${sortK === 'name' ? '▲' : ''}</th><th data-k="ele" class="num">Höhe ${sortK === 'ele' ? '▼' : ''}</th></tr></thead><tbody></tbody></table>`;
+    const tb = wrap.querySelector('tbody');
+    for (const k of list) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><input type="checkbox" ${k.on ? 'checked' : ''}></td><td>${k.name}</td><td class="num">${k.ele != null ? Math.round(k.ele) + ' m' : '?'}</td>`;
+      tr.querySelector('input').onchange = e => { k.on = e.target.checked; save(); draw(); };
+      tb.appendChild(tr);
+    }
+    wrap.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => { p.sortKey = th.dataset.k; renderExtra(); });
+    if (list.length) box.appendChild(wrap);
+    else { const e = document.createElement('p'); e.className = 'hint'; e.textContent = 'Noch keine Gipfel geladen.'; box.appendChild(e); }
+    $('#loadp').onclick = loadPeaks;
+    $('#allp').onclick = () => { p.peakList.forEach(k => k.on = true); save(); renderExtra(); draw(); };
+    $('#nonep').onclick = () => { p.peakList.forEach(k => k.on = false); save(); renderExtra(); draw(); };
+    hint('Klick auf die Karte setzt die Mitte. Rosa Punkt ziehen = Grösse/Massstab. Gipfel per Häkchen an- oder abwählen.');
+  }
+}
+const hint = t => $('#hint').textContent = t;
+
+// ---------------------------------------------------------------- drawing
+function shapeLL(p, c) {
+  const k = p.scale_den / 1000;
+  return outlineMM(p).map(([x, y]) => toLL(c, x * k, y * k));
+}
+
+function draw() {
+  layer.clearLayers();
+  const p = S[mode];
+  if (mode === 'eis') {
+    p.cubes.forEach((c, i) => {
+      const act = i === p.active;
+      L.circle([c.lat, c.lon], { radius: c.radius_m, color: act ? '#d0d' : '#888', weight: act ? 3 : 2, fill: false }).addTo(layer)
+        .on('click', () => { p.active = i; renderExtra(); draw(); });
+      L.tooltip({ permanent: true, direction: 'top', className: '' }).setLatLng([c.lat + c.radius_m / M_LAT, c.lon]).setContent(c.name || `Berg ${i + 1}`).addTo(layer);
+      if (!act) return;
+      const m = L.marker([c.lat, c.lon], { draggable: true, icon: dot('centre') }).addTo(layer);
+      m.on('dragend', e => { const ll = e.target.getLatLng(); c.lat = ll.lat; c.lon = ll.lng; save(); draw(); });
+      const h = L.marker(toLL(c, c.radius_m, 0), { draggable: true, icon: dot('handle') }).addTo(layer);
+      h.on('drag', e => { const ll = e.target.getLatLng(); const [x, y] = toM(c, ll.lat, ll.lng); c.radius_m = Math.max(50, Math.hypot(x, y)); });
+      h.on('dragend', () => { save(); renderExtra(); draw(); });
+    });
+    return;
+  }
+  const c = { lat: p.lat, lon: p.lon };
+  L.polygon(shapeLL(p, c), { color: '#d0d', weight: 3, fill: false, interactive: false }).addTo(layer);
+  const m = L.marker([c.lat, c.lon], { draggable: true, icon: dot('centre', 12) }).addTo(layer);
+  m.on('dragend', e => { const ll = e.target.getLatLng(); moveCentre(ll); });
+  const v0 = outlineMM(p)[0], k = p.scale_den / 1000;
+  const h = L.marker(toLL(c, v0[0] * k, v0[1] * k), { draggable: true, icon: dot('handle') }).addTo(layer);
+  h.bindTooltip('Ziehen: Massstab ändern');
+  h.on('dragend', e => {
+    const ll = e.target.getLatLng(); const [x, y] = toM(c, ll.lat, ll.lng);
+    p.scale_den = Math.round(Math.hypot(x, y) / Math.hypot(...v0) * 1000 / 50) * 50; save(); renderFields(); draw();
+  });
+  if (mode === 'kerze') {
+    p.candles.forEach((cd, i) => {
+      L.circle([cd.lat, cd.lon], { radius: cd.d / 2 * k, color: '#0bd', weight: 3, fillOpacity: .15, interactive: false }).addTo(layer);
+      const cm = L.marker([cd.lat, cd.lon], { draggable: true, icon: dot('cmark', 12) }).addTo(layer).bindTooltip(`Kerze ${i + 1}`);
+      cm.on('dragend', e => { const ll = e.target.getLatLng(); cd.lat = ll.lat; cd.lon = ll.lng; save(); draw(); });
+    });
+  }
+  if (mode === 'linien') {
+    for (const pk of p.peakList.filter(k => k.inside))
+      L.circleMarker([pk.lat, pk.lon], { radius: 4, color: pk.on ? '#e00' : '#999', weight: 2, fillOpacity: .8 })
+        .bindTooltip(`${pk.name}${pk.ele != null ? ' ' + Math.round(pk.ele) + ' m' : ''}`).addTo(layer)
+        .on('click', () => { pk.on = !pk.on; save(); renderExtra(); draw(); });
+    markInside();
+  }
+}
+
+function moveCentre(ll) {
+  const p = S[mode];
+  const dx = ll.lat - p.lat, dy = ll.lng - p.lon;
+  p.lat = ll.lat; p.lon = ll.lng;
+  if (mode === 'kerze') p.candles.forEach(c => { c.lat += dx; c.lon += dy; });  // candles move with the shape
+  save(); if (mode === 'linien') renderExtra(); draw();
+}
+
+map.on('click', e => {
+  if (mode === 'eis') {
+    const p = S.eis;
+    if (!p.cubes.length) return addCube(e.latlng);
+    const c = p.cubes[p.active]; c.lat = e.latlng.lat; c.lon = e.latlng.lng; save(); draw();
+  } else moveCentre(e.latlng);
+});
+
+// ---------------------------------------------------------------- peaks
+function markInside() {
+  const p = S.linien, c = { lat: p.lat, lon: p.lon }, k = p.scale_den / 1000;
+  const poly = outlineMM(p).map(([x, y]) => [x * k, y * k]);
+  p.peakList.forEach(pk => pk.inside = inPoly(toM(c, pk.lat, pk.lon), poly));
+}
+
+async function peaksIn(w, s, e, n) {
+  const r = await fetch('/api/peaks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w, s, e, n }) });
+  const j = await r.json(); if (j.error) throw new Error(j.error); return j.peaks;
+}
+
+async function loadPeaks() {
+  const p = S.linien, ll = shapeLL(p, { lat: p.lat, lon: p.lon });
+  const lats = ll.map(a => a[0]), lons = ll.map(a => a[1]);
+  status('Gipfel laden … (beim ersten Mal in einer Gegend bis zu 1–2 Minuten)');
+  try {
+    const old = new Map(p.peakList.map(k => [k.id, k.on]));
+    p.peakList = (await peaksIn(Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)))
+      .map(k => ({ ...k, on: old.has(k.id) ? old.get(k.id) : (k.ele || 0) > 0 }));
+    markInside();
+    const n = p.peakList.filter(k => k.inside).length;
+    // preselect only the 8 highest so the map stays readable
+    const top = p.peakList.filter(k => k.inside).sort((a, b) => (b.ele || 0) - (a.ele || 0)).slice(0, 8).map(k => k.id);
+    p.peakList.forEach(k => { if (!old.has(k.id)) k.on = top.includes(k.id); });
+    status(`${n} Gipfel gefunden (die 8 höchsten sind ausgewählt).`);
+    save(); renderExtra(); draw();
+  } catch (e) { status(e.message, true); }
+}
+
+async function addCube(ll) {
+  const p = S.eis, c = { name: '', lat: ll.lat, lon: ll.lng, radius_m: 1200 };
+  p.cubes.push(c); p.active = p.cubes.length - 1; save(); renderExtra(); draw();
+  try {  // snap to the highest named peak within ~1.5 km
+    const d = 0.015;
+    const pk = (await peaksIn(c.lon - d * 1.5, c.lat - d, c.lon + d * 1.5, c.lat + d)).filter(k => k.ele != null)
+      .filter(k => Math.hypot(...toM(c, k.lat, k.lon)) < 1500).sort((a, b) => b.ele - a.ele)[0];
+    if (pk) { c.name = pk.name; c.lat = pk.lat; c.lon = pk.lon; save(); renderExtra(); draw(); }
+    else c.name = `Berg ${p.cubes.length}`;
+  } catch (e) { c.name = `Berg ${p.cubes.length}`; renderExtra(); }
+}
+
+// ---------------------------------------------------------------- jobs
+function status(t, err) { const s = $('#status'); s.textContent = t; s.className = err ? 'err' : ''; }
+
+async function runJob(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const { job } = await r.json();
+  while (true) {
+    await new Promise(res => setTimeout(res, 800));
+    const j = await (await fetch('/api/job/' + job)).json();
+    status(j.log.slice(-3).join('\n'));
+    if (j.state === 'done') return j;
+    if (j.state === 'error') throw new Error(j.error);
+  }
+}
+
+function payload() {
+  const p = { ...S[mode], source: $('#source').value };
+  if (mode === 'linien') { p.peaks = p.peakList.filter(k => k.on && k.inside); delete p.peakList; }
+  return p;
+}
+
+async function autoPlace() {
+  const p = S.kerze;
+  if (!p.candles.length) p.candles.push({ d: 40, depth: 15, lat: p.lat, lon: p.lon });
+  $('#go').disabled = true;
+  try {
+    const j = await runJob('/api/auto', payload());
+    p.candles = j.result; save(); renderExtra(); draw(); status('Kerzen platziert.');
+  } catch (e) { status(e.message, true); }
+  $('#go').disabled = false;
+}
+
+$('#go').onclick = async () => {
+  if (mode === 'eis' && !S.eis.cubes.length) return status('Bitte zuerst mindestens einen Berg hinzufügen.', true);
+  if (mode === 'linien' && !S.linien.peakList.length && S.linien.show_peaks) await loadPeaks();
+  $('#go').disabled = true; status('Start …');
+  const t0 = Date.now();
+  try {
+    const j = await runJob('/api/generate/' + mode, payload());
+    showResult(j.folder, j.result);
+    status(`Fertig in ${Math.round((Date.now() - t0) / 1000)} s.`);
+  } catch (e) { status('Fehler: ' + e.message, true); }
+  $('#go').disabled = false;
+};
+
+let lastFolder = null;
+function showResult(folder, r) {
+  lastFolder = folder;
+  $('#result').hidden = false;
+  $('#rimg').src = `/ausgabe/${folder}/${r.preview}?t=${Date.now()}`;
+  const info = { ...r.info }; delete info.Wuerfel;
+  $('#rinfo').textContent = `ausgabe/${folder} · ` + Object.entries(info).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`).join(' · ');
+  $('#rfiles').innerHTML = '<b>Dateien</b>' + Object.entries(r.files).map(([k, f]) => `<a href="/ausgabe/${folder}/${f}" download>${k}</a>`).join('')
+    + (r.info.Wuerfel ? '<br><b>Würfel</b>' + r.info.Wuerfel.map(w => `<div class="hint">${w.name}: ${w.Massstab}, ${w.Ueberhoehung}×</div>`).join('') : '');
+  setTimeout(() => map.invalidateSize(), 50);
+}
+$('#ropen').onclick = () => fetch('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder: lastFolder }) });
+$('#rclose').onclick = () => { $('#result').hidden = true; setTimeout(() => map.invalidateSize(), 50); };
+
+// ---------------------------------------------------------------- search, tabs, storage
+$('#search').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('#q').value.trim(); if (!q) return;
+  const r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q))).json();
+  if (!r.length) return status('Nichts gefunden.', true);
+  const ll = L.latLng(+r[0].lat, +r[0].lon);
+  map.setView(ll, 13);
+  if (mode !== 'eis') moveCentre(ll);
+};
+
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
+  mode = b.dataset.mode; S.mode = mode; save(); renderFields(); draw();
+});
+
+function save() { localStorage.setItem(STORE, JSON.stringify({ ...S, source: $('#source').value })); }
+
+(async function init() {
+  D = await (await fetch('/api/defaults')).json();
+  for (const [k, v] of Object.entries(D.sources)) $('#source').add(new Option(v, k));
+  const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+  S = {
+    kerze: { ...D.kerze, ...(saved.kerze || {}) },
+    eis: { ...D.eis, active: 0, ...(saved.eis || {}) },
+    linien: { ...D.linien, peakList: [], sortKey: 'ele', ...(saved.linien || {}) },
+  };
+  if (!saved.kerze) S.kerze.candles = [{ d: 40, depth: 15, lat: 46.5791, lon: 7.9662 }];
+  if (saved.source) $('#source').value = saved.source;
+  $('#source').onchange = save;
+  mode = saved.mode || 'kerze';
+  document.querySelector(`#tabs button[data-mode="${mode}"]`).click();
+  const p = S[mode];
+  if (mode !== 'eis') map.setView([p.lat, p.lon], 12);
+})();

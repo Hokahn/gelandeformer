@@ -1,0 +1,10 @@
+numpy
+scipy
+rasterio
+pillow
+matplotlib
+requests
+pyproj
+manifold3d
+shapely
+flask

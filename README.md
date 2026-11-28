@@ -41,3 +41,17 @@ Gipfelnamen kommen von Wikidata, als Ersatz von OpenStreetMap.
 - Ebenen-Knopf oben rechts: OpenTopoMap, OpenStreetMap, swisstopo Karte oder Luftbild
 
 Die Einstellungen werden im Browser gespeichert und beim nächsten Start wiederhergestellt.
+
+## Lizenz und Quellen
+
+Der Programmcode steht unter der [MIT-Lizenz](LICENSE).
+
+Die Daten, die das Programm lädt, gehören den jeweiligen Anbietern. Bitte bei veröffentlichten Ergebnissen angeben:
+
+- Höhendaten Schweiz: © swisstopo (swissALTI3D), [freie Geodaten des Bundes](https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste)
+- Höhendaten weltweit: Copernicus DEM GLO-30, © DLR e.V. 2010–2014 und © Airbus Defence and Space GmbH 2014–2018, bereitgestellt im Rahmen des Copernicus-Programms
+- AWS Terrain Tiles: Mapzen / Tilezen und die dort genannten Quellen (SRTM, GMTED, ETOPO1 u. a.)
+- Gipfelnamen: [Wikidata](https://www.wikidata.org) (CC0) und © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende (ODbL)
+- Hintergrundkarten: © OpenStreetMap-Mitwirkende, © OpenTopoMap (CC-BY-SA), © swisstopo
+
+Verwendete Bibliotheken (alle mit freien Lizenzen): numpy, scipy, rasterio/GDAL, pyproj/PROJ, manifold3d, shapely, matplotlib, Pillow, Flask, requests, Leaflet.

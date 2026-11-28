@@ -5,7 +5,8 @@ import requests
 URLS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
         'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
 CELL = 0.25
-CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cache', 'peaks')
+from dem import CACHE as _CACHE
+CACHE = os.path.join(_CACHE, 'peaks')
 os.makedirs(CACHE, exist_ok=True)
 _lock = threading.Lock()
 

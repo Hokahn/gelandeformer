@@ -4,9 +4,13 @@ Gelände von überall auf der Welt als Giessform, Eiswürfelform oder Höhenlini
 
 ## Starten
 
-Doppelklick auf **Start.bat**. Beim ersten Start wird eine Python-Umgebung eingerichtet (ein paar Minuten, braucht Python 3.10+ von python.org). Danach öffnet sich die App im Browser (http://127.0.0.1:8765). Das schwarze Fenster offen lassen; zum Beenden schliessen.
+**Am einfachsten (ohne Python):** `Gelaendeformer.exe` unter *Releases* herunterladen, in einen eigenen Ordner legen (z. B. `Dokumente\Gelaendeformer`) und doppelklicken. Der erste Start dauert etwa 10–20 Sekunden, dann öffnet sich die App im Browser. Windows SmartScreen warnt eventuell, weil die Datei nicht signiert ist: „Weitere Informationen“ → „Trotzdem ausführen“.
 
-Alle Ergebnisse landen im Ordner `ausgabe/`, je Durchgang ein Unterordner mit Datum und Uhrzeit. Darin liegt auch `einstellungen.json` mit allen verwendeten Werten.
+**Aus dem Quellcode:** Doppelklick auf **Start.bat**. Beim ersten Start wird eine Python-Umgebung eingerichtet (ein paar Minuten, braucht Python 3.10+ von python.org). Danach öffnet sich die App im Browser (http://127.0.0.1:8765). Die .exe selbst bauen: `build_exe.bat`.
+
+In beiden Fällen das schwarze Fenster offen lassen; zum Beenden schliessen. Eine Internetverbindung wird gebraucht (Karte und Höhendaten).
+
+Alle Ergebnisse landen im Ordner `ausgabe/` neben der .exe bzw. dem Programmordner, je Durchgang ein Unterordner mit Datum und Uhrzeit. Darin liegt auch `einstellungen.json` mit allen verwendeten Werten.
 
 ## Höhendaten
 

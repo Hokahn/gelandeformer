@@ -4,13 +4,13 @@ from flask import Flask, jsonify, request, send_from_directory
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import candle, icetray, contours
-from dem import SOURCES
+from dem import SOURCES, ROOT
 from peaks import fetch_peaks
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'ausgabe')
 os.makedirs(OUT, exist_ok=True)
-app = Flask(__name__, static_folder='static', static_url_path='/static')
+HERE = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))  # bundled files inside the .exe
+app = Flask(__name__, static_folder=os.path.join(HERE, 'static'), static_url_path='/static')
 JOBS = {}
 MODES = {'kerze': candle.generate, 'eis': icetray.generate, 'linien': contours.generate}
 

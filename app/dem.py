@@ -3,7 +3,7 @@
 get_dem() returns a north-up grid in a local azimuthal-equidistant projection centred on (lon, lat):
 Z[i, j] is the elevation at x = -half_w + j*res, y = half_h - i*res (metres).
 """
-import os, math, io, concurrent.futures as cf
+import os, sys, math, io, concurrent.futures as cf
 import numpy as np, requests
 import rasterio
 from rasterio.crs import CRS
@@ -14,7 +14,9 @@ from scipy import ndimage
 from PIL import Image
 from pyproj import Transformer
 
-CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'cache')
+# data folders (cache, ausgabe) live next to the .exe, or next to app/ when run from source
+ROOT = os.path.dirname(sys.executable) if getattr(sys, 'frozen', False) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CACHE = os.path.join(ROOT, 'cache')
 os.makedirs(CACHE, exist_ok=True)
 os.environ.setdefault('GDAL_DISABLE_READDIR_ON_OPEN', 'EMPTY_DIR')
 UA = {'User-Agent': 'Gelaendeformer/1.0'}

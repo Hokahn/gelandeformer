@@ -191,7 +191,7 @@ def generate(p, out_dir, log=print):
 
     info = dict(Massstab=f"1:{p['scale_den']:.0f}", Groesse_mm=f'{W:.0f} x {H:.0f}', Linien=len(levels),
                 Gelaende_m=f'{lo:.0f}–{hi:.0f}', Gipfel=len(peak_geoms))
-    json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w'), indent=1, ensure_ascii=False)
+    json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     return dict(files={'SVG für Laser': 'Hoehenlinien.svg', 'Höhenkarte 16 bit': 'Hoehenkarte_16bit.png', 'Vorschau': 'Vorschau.png'},
                 info=info, preview='Vorschau.png')
 

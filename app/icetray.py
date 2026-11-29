@@ -19,7 +19,64 @@ LAYOUT = {4: (2, 2), 6: (3, 2), 8: (4, 2)}
 DEFAULTS = dict(
     count=4, cubes=[], cube_d=50.0, cube_h=50.0, base=20.0, exag_mode='auto', exag=1.5, max_auto_exag=2.0,
     draft=3.0, fillet=2.0, wall=4.0, floor=5.0, gap=14.0, plate_t=7.0, label='', grid=0.15, source='auto',
+    rim=10.0, corner=15.0,          # silicone around the outer cups and corner radius: room for anchors in the frame
+    pin_d=4.0, pin_press=0.1, pin_slip=0.4, pin_depth=10.0,  # steel dowel pins: press fit in the form, loose elsewhere
+    label_depth=1.4,
 )
+ANCHOR_R, ANCHOR_CS, ANCHOR_STEP = 2.0, 0.8, 10.0  # anchor holes in the frame: radius, 45° countersink per side, spacing
+
+
+def sd_rrect(x, y, hx, hy, rc):
+    """Signed distance to a rounded rectangle centred at 0 (negative inside)."""
+    qx, qy = abs(x) - (hx - rc), abs(y) - (hy - rc)
+    return np.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - rc
+
+
+def rrect_path(hx, hy, rc, step):
+    """Evenly spaced points along a rounded rectangle, starting on the x axis; a multiple of 4,
+    so the points are symmetric about both axes."""
+    sx, sy, arc = 2 * (hy - rc), 2 * (hx - rc), np.pi / 2 * rc
+    total = 2 * (sx + sy) + 4 * arc
+    n = max(4, 4 * int(round(total / (4 * step))))
+    corners = [(hx - rc, hy - rc), (-(hx - rc), hy - rc), (-(hx - rc), -(hy - rc)), (hx - rc, -(hy - rc))]
+    pts = []  # anticlockwise from (hx, 0): right half side, corner, top, corner, left, corner, bottom, corner, right half
+    for k, s in enumerate(np.arange(n) * total / n):
+        for i, (ln, kind) in enumerate([(sx / 2, 'L0'), (arc, 'A0'), (sy, 'L1'), (arc, 'A1'), (sx, 'L2'), (arc, 'A2'),
+                                        (sy, 'L3'), (arc, 'A3'), (sx / 2, 'L4')]):
+            if s <= ln + 1e-9:
+                t = s
+                if kind == 'L0': pts.append((hx, t))
+                elif kind == 'L1': pts.append((hx - rc - t, hy))
+                elif kind == 'L2': pts.append((-hx, hy - rc - t))
+                elif kind == 'L3': pts.append((-(hx - rc) + t, -hy))
+                elif kind == 'L4': pts.append((hx, -(hy - rc) + t))
+                else:
+                    c = corners[int(kind[1])]; a = int(kind[1]) * np.pi / 2 + t / rc
+                    pts.append((c[0] + rc * np.cos(a), c[1] + rc * np.sin(a)))
+                break
+            s -= ln
+    return pts
+
+
+def anchor_points(pl_hx, pl_hy, pl_rc, fr_hx, centres, r_cut):
+    """Anchor holes over the whole part of the frame that lies in the silicone: one row along the plate
+    edge (so the corners are held too), then a hex grid inside, all clear of the cup openings."""
+    edge = ANCHOR_R + ANCHOR_CS + 2.0  # silicone and frame material left around each hole
+    ok = lambda x, y: (sd_rrect(x, y, pl_hx, pl_hy, pl_rc) <= -edge + 1e-6 and
+                       min(np.hypot(x - cx, y - cy) for cx, cy in centres) >= r_cut + edge)
+    ring = [q for q in rrect_path(pl_hx - edge, pl_hy - edge, max(pl_rc - edge, 1.0), ANCHOR_STEP) if ok(*q)]
+    pts = list(ring)
+    n = int(fr_hx // ANCHOR_STEP) + 2
+    dy = ANCHOR_STEP * np.sqrt(3) / 2
+    for iy in range(-n, n + 1):
+        off = 0.5 if iy % 2 else 0.0
+        for ix in range(-n, n + 1):
+            x, y = (ix + off) * ANCHOR_STEP, iy * dy
+            if (off and ix == n) or not ok(x, y):
+                continue
+            if all(np.hypot(x - a, y - b) >= ANCHOR_STEP * 0.8 for a, b in ring):
+                pts.append((x, y))
+    return pts
 
 
 def ice_cube(c, p, log):
@@ -76,13 +133,19 @@ def generate(p, out_dir, log=print):
     WALL, FLOOR, PLATE_T = p['wall'], p['floor'], p['plate_t']
     PITCH = 2 * R_TOP + p['gap']
     FR_Z0, FR_Z1 = -PLATE_T * 0.68, -PLATE_T * 0.32       # frame inside the plate
-    PL_HX = (cols - 1) * PITCH / 2 + R_TOP + WALL + 5
-    PL_HY = (rows - 1) * PITCH / 2 + R_TOP + WALL + 5
-    PL_RC = R_TOP + WALL + 5
+    RIM = p['rim']
+    PL_HX = (cols - 1) * PITCH / 2 + R_TOP + WALL + RIM
+    PL_HY = (rows - 1) * PITCH / 2 + R_TOP + WALL + RIM
+    PL_RC = min(R_TOP + WALL + RIM, p['corner'])  # fairly square corners: silicone over the frame there too
     FR_HX, FR_HY, FR_RC = PL_HX + 12, PL_HY + 12, 10.0
-    PIN_D, PIN_CLR = 5.0, 0.3
+    PIN_D = p['pin_d']
+    R_PRESS, R_SLIP = (PIN_D + p['pin_press']) / 2, (PIN_D + p['pin_slip']) / 2
     pins = [(sx * (FR_HX - 6), sy * (FR_HY - 6)) for sx in (-1, 1) for sy in (-1, 1)]
-    CORE_T, FORM_FLOOR = 4.0, 2.0
+    CORE_T, FORM_FLOOR = 7.0, 2.0  # thick lid plate: stiff enough not to crack when it is levered off
+    # pry slots: two per side, between lid and frame and between frame and outer form, for a flat screwdriver
+    slots = [(sx * FR_HX / 2, sy * FR_HY, 'y') for sx in (-1, 1) for sy in (-1, 1)] + \
+            [(sx * FR_HX, sy * FR_HY / 2, 'x') for sx in (-1, 1) for sy in (-1, 1)]
+    SLOT_W, SLOT_D, SLOT_H = 14.0, 6.0, 2.0
     centres = [((i - (cols - 1) / 2) * PITCH, ((rows - 1) / 2 - j) * PITCH) for j in range(rows) for i in range(cols)]
 
     cubes, infos, hmaps = [], [], []
@@ -116,33 +179,25 @@ def generate(p, out_dir, log=print):
     foot = m3.Manifold.revolve(m3.CrossSection([np.array(pts)], m3.FillRule.NonZero), SEG)
     cavity = m3.Manifold.batch_boolean([plate] + [foot.translate((x, y, 0)) for x, y in centres], m3.OpType.Add)
 
-    # PETG frame: rounded rectangle with cup openings, anchor holes for the silicone, pin holes
+    # PETG frame: rounded rectangle with cup openings, pin holes and anchor holes over the whole part that
+    # lies in the silicone. Silicone does not stick to PETG; it fills the holes and forms rivets. The holes are
+    # countersunk on both sides (hourglass), so the rivet heads lock in both directions.
+    R_CUT = R_TOP + 3.0
     fr_cs = rrect(FR_HX, FR_HY, FR_RC)
-    cut = [m3.CrossSection.circle(R_TOP + 3.0, SEG).translate(c) for c in centres]
-    anchors = []
-    for i, (x1, y1) in enumerate(centres):
-        for x2, y2 in centres[i + 1:]:
-            if abs(np.hypot(x2 - x1, y2 - y1) - PITCH) < 1e-6:
-                anchors.append(((x1 + x2) / 2, (y1 + y2) / 2))
-    for j in range(rows - 1):
-        for i in range(cols - 1):
-            cx = (centres[j * cols + i][0] + centres[j * cols + i + 1][0]) / 2
-            cy = (centres[j * cols + i][1] + centres[(j + 1) * cols + i][1]) / 2
-            anchors += [(cx, cy), (cx + 9, cy), (cx - 9, cy), (cx, cy + 9), (cx, cy - 9)]
-    for x, y in centres:  # outward anchors on the outer band
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            q = (x + dx * (R_TOP + 8), y + dy * (R_TOP + 8))
-            if abs(q[0]) < PL_HX - 2 and abs(q[1]) < PL_HY - 2:
-                anchors.append(q)
-    anchors = [q for q in anchors if min(np.hypot(q[0] - x, q[1] - y) for x, y in centres) > R_TOP + 3 + 3]
-    cut += [m3.CrossSection.circle(2.0, 32).translate(q) for q in anchors]
-    cut += [m3.CrossSection.circle((PIN_D + 2 * PIN_CLR) / 2, 48).translate(q) for q in pins]
+    cut = [m3.CrossSection.circle(R_CUT, SEG).translate(c) for c in centres]
+    cut += [m3.CrossSection.circle(R_SLIP, 48).translate(q) for q in pins]
     for c in cut:
         fr_cs = fr_cs - c
     frame = slab(fr_cs, FR_Z0, FR_Z1)
+    anchors = anchor_points(PL_HX, PL_HY, PL_RC, FR_HX, centres, R_CUT)
+    ra, cs = ANCHOR_R, ANCHOR_CS
+    hourglass = (m3.Manifold.cylinder(FR_Z1 - FR_Z0 + 0.2, ra, ra, 32).translate((0, 0, FR_Z0 - 0.1))
+                 + m3.Manifold.cylinder(cs + 0.01, ra + cs + 0.01, ra, 32).translate((0, 0, FR_Z0 - 0.01))
+                 + m3.Manifold.cylinder(cs + 0.01, ra, ra + cs + 0.01, 32).translate((0, 0, FR_Z1 - cs)))
+    frame = frame - m3.Manifold.batch_boolean([hourglass.translate((x, y, 0)) for x, y in anchors], m3.OpType.Add)
     if p['label'].strip():
         engr = text_cs(p['label'].strip(), 7.0).translate((0, -(PL_HY + FR_HY) / 2))
-        frame = frame - slab(engr, FR_Z1 - 0.8, FR_Z1 + 1)
+        frame = frame - slab(engr, FR_Z1 - p['label_depth'], FR_Z1 + 1)
 
     # core: plate + hanging cubes + rounded cup rims, vents for air, pin sockets
     core_plate = slab(rrect(FR_HX, FR_HY, FR_RC), 0, CORE_T)
@@ -161,18 +216,27 @@ def generate(p, out_dir, log=print):
                 vents.append((q[0], q[1], 1.5))
     for x, y, r in vents:
         core = core - m3.Manifold.cylinder(20, r, r, 32).translate((x, y, -5))
-    rp = (PIN_D + 2 * PIN_CLR) / 2
-    for x, y in pins:
-        core = core - m3.Manifold.cylinder(-FR_Z1 + 2.6, rp, rp, 48).translate((x, y, FR_Z1 - 0.01))
-        core = core - m3.Manifold.cylinder(1.0, rp + 1.0, rp, 48).translate((x, y, FR_Z1 - 0.01))
+    for x, y in pins:  # through holes for the steel pins, with a lead-in chamfer
+        core = core - m3.Manifold.cylinder(CORE_T - FR_Z1 + 2, R_SLIP, R_SLIP, 48).translate((x, y, FR_Z1 - 1))
+        core = core - m3.Manifold.cylinder(1.0, R_SLIP + 1.0, R_SLIP, 48).translate((x, y, FR_Z1 - 0.01))
 
-    # outer form with alignment pins
+    def slot(x, y, axis, z0):
+        """Pocket open to the outside at the edge: a screwdriver fits in and levers against the frame."""
+        w, d = (SLOT_W, 2 * SLOT_D + 2) if axis == 'y' else (2 * SLOT_D + 2, SLOT_W)
+        return m3.Manifold.cube((w, d, SLOT_H + 0.01), True).translate((x, y, z0 + SLOT_H / 2))
+    core = core - m3.Manifold.batch_boolean([slot(x, y, a, FR_Z1 - 0.01) for x, y, a in slots], m3.OpType.Add)
+
+    # outer form: blind press-fit holes for the steel pins, pry slots at the top edge
     form = slab(rrect(FR_HX, FR_HY, FR_RC), -TRAY_D - FORM_FLOOR, FR_Z0) - cavity
-    pin_h = (2.6 - FR_Z0) - 0.4
+    depth = min(p['pin_depth'], TRAY_D + FORM_FLOOR + FR_Z0 - 2)
     for x, y in pins:
-        body = m3.Manifold.cylinder(pin_h - 1.2, PIN_D / 2, PIN_D / 2, 48)
-        tip = m3.Manifold.cylinder(1.2, PIN_D / 2, PIN_D / 2 - 1.0, 48).translate((0, 0, pin_h - 1.2))
-        form = form + (body + tip).translate((x, y, FR_Z0 - 0.01))
+        form = form - m3.Manifold.cylinder(depth + 0.01, R_PRESS, R_PRESS, 48).translate((x, y, FR_Z0 - depth))
+        form = form - m3.Manifold.cylinder(0.5, R_PRESS, R_PRESS + 0.5, 48).translate((x, y, FR_Z0 - 0.49))
+    form = form - m3.Manifold.batch_boolean([slot(x, y, a, FR_Z0 - SLOT_H) for x, y, a in slots], m3.OpType.Add)
+    # pin length: through form hole and frame, at least 4 mm into the lid, at most flush with its top
+    lo_len, hi_len = depth + (FR_Z1 - FR_Z0) + 4, depth + (FR_Z1 - FR_Z0) + (CORE_T - FR_Z1)
+    std = [n for n in (8, 10, 12, 14, 16, 18, 20, 24, 28, 30, 32, 35, 40) if lo_len <= n <= hi_len]
+    pin_len = std[-1] if std else int(np.ceil(lo_len))
     silicone = (cavity - core) - frame
 
     for nm, mm in [('Silikon', silicone), ('Kern', core), ('Aussenform', form), ('Rahmen', frame)]:
@@ -187,11 +251,13 @@ def generate(p, out_dir, log=print):
     save_stl(on_bed(silicone), f'{out_dir}/Vorschau_Silikon.stl'); files['Silikonform (Vorschau)'] = 'Vorschau_Silikon.stl'
     info = dict(Wuerfel=infos, Becher_tiefe_mm=round(CUP_D, 1), Wand_unten_mm=round(WALL, 1),
                 Silikon_cm3=round(silicone.volume() / 1000), Eis_cm3=round(cubes_all.volume() / 1000),
-                Rahmen_mm=f'{2 * FR_HX:.0f} x {2 * FR_HY:.0f}')
+                Rahmen_mm=f'{2 * FR_HX:.0f} x {2 * FR_HY:.0f}', Verankerungen=len(anchors),
+                Stifte=f'4 Zylinderstifte {PIN_D:g} × {pin_len} mm (ISO 2338 / ISO 8734). Sie sitzen {depth:g} mm tief '
+                       f'in der Aussenform und ragen {pin_len - lo_len + 4:.1f} mm in den Deckel.')
     _preview(hmaps, infos, p['grid'], [('Aussenform', form, (.55, .7, .9)), ('Rahmen PETG', frame, (.95, .6, .3)),
                                        ('Kern', core.rotate((180, 0, 0)), (.7, .85, .6)), ('Silikon', silicone, (.9, .5, .5))], out_dir)
     files['Vorschau'] = 'Vorschau.png'
-    json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w'), indent=1, ensure_ascii=False)
+    json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     return dict(files=files, info=info, preview='Vorschau.png')
 
 

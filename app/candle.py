@@ -125,7 +125,7 @@ def generate(p, out_dir, log=print):
                 Gewicht_Beton_kg=round(vol * 2.3 / 1000, 2), Kerzen=len(holes))
     _preview(T, H, inside, poly, holes, info, out_dir)
     files['Vorschau'] = 'Vorschau.png'
-    json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w'), indent=1, ensure_ascii=False)
+    json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     return dict(files=files, info=info, preview='Vorschau.png')
 
 

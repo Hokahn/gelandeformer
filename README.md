@@ -28,7 +28,12 @@ Gipfelnamen kommen von Wikidata, als Ersatz von OpenStreetMap.
 
 **Kerzenhalter** – einteilige Form für Beton/Zement, Gelände kopfüber am Formboden. Form (Kreis, N-Eck, Rechteck), Grösse, Massstab, Überhöhung (fix oder automatisch aus der Gesamthöhe), beliebig viele Kerzen frei platzierbar oder automatisch an flache, tiefe Stellen. Alle Kanten (Rand, Lochrand, Lochboden, Ecken) sind gerundet. Ausgabe: `Form.stl`, Vorschau des Giesslings als STL und Bild.
 
-**Eiswürfelform** – Silikonform mit 4, 6 oder 8 Würfeln. Berge mit „+ Berg“ hinzufügen (springt auf den nächsten Gipfel), Massstab pro Berg mit dem rosa Punkt oder als Zahl. Überhöhung automatisch (passend zur Würfelhöhe) oder fix. Ausgabe: Aussenform, PETG-Rahmen und Kern als STL, dazu Silikon-Vorschau und Bild.
+**Eiswürfelform** – Silikonform mit 4, 6 oder 8 Würfeln. Berge mit „+ Berg“ hinzufügen (springt auf den nächsten Gipfel), Massstab pro Berg mit dem rosa Punkt oder als Zahl. Überhöhung automatisch (passend zur Würfelhöhe) oder fix. Ausgabe: Aussenform, PETG-Rahmen und Kern (Deckel) als STL, dazu Silikon-Vorschau und Bild.
+
+- Ausgerichtet wird mit 4 Metall-Zylinderstiften (Standard 4 × 20 mm, ISO 2338 / ISO 8734): Sie sitzen fest in Sacklöchern der Aussenform und gehen mit etwas Spiel durch Rahmen und Deckel. Die nötige Länge steht in `einstellungen.json`.
+- Silikon haftet nicht an PETG. Der Rahmen hält deshalb über viele Löcher, die oben und unten angesenkt sind: Das Silikon fliesst hinein und bildet Nieten mit Köpfen auf beiden Seiten. Die Löcher sitzen über die ganze Fläche im Silikon verteilt, auch rundum am Rand und in den Ecken.
+- Der Deckel ist 7 mm dick. Zum Entformen gibt es an jeder Seite zwei Hebelschlitze für einen flachen Schraubenzieher, je einen zwischen Deckel und Rahmen und zwischen Aussenform und Rahmen. Reihum ein wenig hebeln statt an einer Ecke.
+- Einstellbar unter „Form-Details“: Silikonrand aussen, Eckenradius der Silikonplatte, Durchmesser der Metallstifte und die Gravur im Rahmen.
 
 **Höhenlinien** – SVG in Millimetern für LightBurn, Layer nach Farbe: Linien schwarz, Hauptlinien blau, Beschriftung magenta, Gipfel rot, Umriss grün. Offen (Linien) oder geschlossen (jede Linie als Kontur mit wählbarer Breite). Abstand in Meter oder Fuss, Hauptlinien, Beschriftung in Meter/Fuss/keine, Gipfel mit oder ohne Höhe, Gipfel in der Tabelle an- und abwählen. Zusätzlich eine 16-bit-Höhenkarte als PNG.
 

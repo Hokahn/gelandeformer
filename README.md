@@ -10,7 +10,9 @@ Gelände von überall auf der Welt als Giessform, Eiswürfelform oder Höhenlini
 
 In beiden Fällen das schwarze Fenster offen lassen; zum Beenden schliessen. Eine Internetverbindung wird gebraucht (Karte und Höhendaten).
 
-Zu jedem Durchgang gibt es eine PDF-Anleitung (`Anleitung.pdf`) mit Vorschau, Massen, Teileliste, Materialmenge und den Schritten vom Drucken bis zum Entformen.
+Zu jedem Durchgang gibt es eine PDF-Anleitung (`Anleitung.pdf`) mit Vorschau, Massen, Teileliste, Materialmenge und den Schritten vom Drucken bis zum Entformen. Seite 1 zeigt Bild und Masse, ab Seite 2 folgt die Anleitung.
+
+**Einstellungen wieder laden:** Jeder Durchgang speichert `einstellungen.json` (auch als Download im Ergebnis). Mit „Einstellungen laden …“ links oben holst du Modus, Ausschnitt, alle Werte, Kerzen, Berge bzw. Gipfel genau so zurück.
 
 Alle Ergebnisse landen im Ordner `ausgabe/` neben der .exe bzw. dem Programmordner, je Durchgang ein Unterordner mit Datum und Uhrzeit. Darin liegt auch `einstellungen.json` mit allen verwendeten Werten.
 

@@ -471,6 +471,29 @@ document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
   mode = b.dataset.mode; S.mode = mode; save(); renderFields(); draw();
 });
 
+// load an einstellungen.json written by an earlier run: mode, area, all settings, candles / mountains / peaks
+$('#loadbtn').onclick = () => $('#loadcfg').click();
+$('#loadcfg').onchange = async () => {
+  const f = $('#loadcfg').files[0]; if (!f) return;
+  $('#loadcfg').value = '';
+  try {
+    const j = JSON.parse(await f.text()), p = j.params || {};
+    const m = j.Modus || (p.cubes ? 'eis' : p.candles ? 'kerze' : p.interval !== undefined ? 'linien' : null);
+    if (!m || !S[m]) throw new Error(t('Diese Datei enthält keine Einstellungen des Geländeformers.'));
+    const q = { ...p }; delete q.lang;
+    if (q.source && D.sources[q.source]) $('#source').value = q.source;
+    delete q.source;
+    if (m === 'linien') { q.peakList = (q.peaks || []).map(k => ({ ...k, on: true, inside: true })); delete q.peaks; }
+    S[m] = { ...S[m], ...q };
+    if (m === 'eis') S.eis.active = 0;
+    save();
+    document.querySelector(`#tabs button[data-mode="${m}"]`).click();
+    const c = m === 'eis' ? S.eis.cubes[0] : S[m];
+    if (c) map.setView([c.lat, c.lon], 12);
+    status(t('Einstellungen geladen: {f}', { f: f.name }));
+  } catch (e) { status(t('Fehler: {m}', { m: e.message }), true); }
+};
+
 function save() { localStorage.setItem(STORE, JSON.stringify({ ...S, source: $('#source').value })); }
 
 (async function init() {

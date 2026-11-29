@@ -13,7 +13,7 @@ import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 from i18n import tr
-from common import outline_mm, half_extent, Terrain
+from common import save_settings, outline_mm, half_extent, Terrain
 
 FT = 0.3048
 DEFAULTS = dict(
@@ -193,10 +193,10 @@ def generate(p, out_dir, log=print):
 
     info = dict(Massstab=f"1:{p['scale_den']:.0f}", Groesse_mm=f'{W:.0f} x {H:.0f}', Linien=len(levels),
                 Gelaende_m=f'{lo:.0f}–{hi:.0f}', Gipfel=len(peak_geoms))
-    json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
+    fn_set = save_settings(out_dir, 'linien', p, info)
     fn_pdf = _guide(p, info, out_dir, fn_svg, fn_png, fn_prev)
     return dict(files={tr('SVG für Laser'): fn_svg, tr('Höhenkarte 16 bit'): fn_png, tr('Vorschau'): fn_prev,
-                       tr('Anleitung (PDF)'): fn_pdf}, info=info, preview=fn_prev)
+                       tr('Anleitung (PDF)'): fn_pdf, tr('Einstellungen (zum Wiederladen)'): fn_set}, info=info, preview=fn_prev)
 
 
 def _guide(p, info, out_dir, fn_svg, fn_png, fn_prev):
@@ -215,6 +215,8 @@ def _guide(p, info, out_dir, fn_svg, fn_png, fn_prev):
                tr('Die Ebenen sind nach Farbe getrennt: Linien schwarz, Hauptlinien blau, Beschriftung magenta, Gipfel rot, Umriss grün. '
                   'Jeder Farbe eigene Leistung und Geschwindigkeit geben.'),
                tr('Offene Linien gravieren oder ritzen (als Linie). Geschlossene Konturen füllen oder als Linie schneiden.'),
+               tr('Für Füllungen die Offset-Füllung (Offset Fill) wählen: Der Laser fährt entlang der Kontur statt Zeile für Zeile '
+                  'nach links und rechts. Das gibt bei Höhenlinien das schönste Ergebnis, ohne sichtbare Zeilen.'),
                tr('Zuerst einen Probeschnitt auf einem Reststück machen und die Werte anpassen.'),
                tr('Den Umriss zuletzt schneiden, damit das Werkstück bis zum Schluss fest liegt.')],
         tips=[tr('Beim Lasern gut lüften und das Gerät nie unbeaufsichtigt lassen.')])

@@ -129,3 +129,10 @@ def hole_solid(d_bot, d_top, depth, rho, extra=10.0):
         pts += [(rb, 0)]
     pts += [(rt, hz), (0, hz)]
     return m3.Manifold.revolve(m3.CrossSection([np.array(pts)]), SEG)
+
+def save_settings(out_dir, mode, p, info):
+    """einstellungen.json: all settings of this run, so the app can load them again ("Einstellungen laden")."""
+    import json
+    with open(f'{out_dir}/einstellungen.json', 'w', encoding='utf-8') as f:
+        json.dump(dict(Programm='Gelaendeformer', Modus=mode, params=p, info=info), f, indent=1, ensure_ascii=False)
+    return 'einstellungen.json'

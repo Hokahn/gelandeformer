@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LightSource
 
 from i18n import tr, num, weight
+from common import save_settings
 from common import (outline_mm, half_extent, cross_section, drafted_prism, Terrain, quarter_drop,
                     heightfield, save_stl, on_bed, hole_solid)
 
@@ -129,7 +130,7 @@ def generate(p, out_dir, log=print):
     _preview(T, H, inside, poly, holes, info, out_dir, fn_prev)
     files[tr('Vorschau')] = fn_prev
     files[tr('Anleitung (PDF)')] = _guide(p, info, holes, out_dir, fn_mold, fn_prev)
-    json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
+    files[tr('Einstellungen (zum Wiederladen)')] = save_settings(out_dir, 'kerze', p, info)
     return dict(files=files, info=info, preview=fn_prev)
 
 
@@ -156,7 +157,7 @@ def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
                (tr('Gelände'), f"{info['Gelaende_m']} m"), (tr('Höhe Giessling'), f"{num(info['Hoehe_mm'])} mm"),
                (tr('Formhöhe'), f"{num(info['Formhoehe_mm'])} mm")]
               + [(tr('Kerze {n}', n=i + 1), tr('Loch Ø {d} mm, {t} mm tief', d=num(h[3]), t=num(h[4]))) for i, h in enumerate(holes)],
-        parts=[(fn_mold, tr('drucken: PETG oder PLA, Öffnung nach oben, ohne Stützen'))],
+        parts=[(fn_mold, tr('drucken: PETG oder PLA, Öffnung nach oben, ohne Stützen. Oder TPU (95A): Die biegsame Form lässt sich leichter vom Beton lösen.'))],
         material=info['Material'],
         steps=[tr('Die Form ({f}) drucken: PETG oder PLA, mit der Öffnung nach oben, ohne Stützen. 3–4 Wände und 15–20 % Füllung '
                   'reichen; eine Schichthöhe von 0,12–0,16 mm zeigt das Gelände feiner.', f=fn_mold),
@@ -173,6 +174,8 @@ def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
                tr('Den Giessling noch einige Tage trocknen lassen. Dann die Teelichter in die Löcher setzen, immer mit ihrer '
                   'Alu- oder Kunststoffhülle.')],
         tips=[tr('Zement ist ätzend: Handschuhe und Schutzbrille tragen, beim Anrühren des Pulvers eine Staubmaske.'),
+              tr('Eine Form aus TPU (95A) lässt sich zum Entformen biegen und vom Beton abziehen. Mit 3–4 Wänden drucken, damit sie '
+                 'beim Füllen nicht ausbeult, und langsam drucken (etwa 20–30 mm/s).'),
               tr('Für feine Details eignet sich eine feinkörnige Giessmasse (zum Beispiel Raysin oder Kreativbeton) besser als Baubeton.'),
               tr('Brennende Kerzen nie unbeaufsichtigt lassen und den Halter auf eine hitzefeste Unterlage stellen.')])
     return fn

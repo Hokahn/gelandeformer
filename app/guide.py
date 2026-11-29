@@ -74,10 +74,11 @@ def write(path, title, intro, preview, facts, material=None, steps=(), tips=(), 
         d.fig.text(LEFT, d.y, title, size=20, weight='bold', va='top'); d.y -= 0.045
         d.para(intro, color='#444')
         if preview:
-            d.image(preview)
+            d.image(preview, h=0.45)
         if facts:
             d.heading(tr('Masse und Werte'))
             d.table(facts)
+        d._new()  # page 1: picture and values; the instructions start on page 2
         if parts:
             d.heading(tr('Teile und Material'))
             d.table(parts)

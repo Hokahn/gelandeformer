@@ -14,7 +14,7 @@ from matplotlib.font_manager import FontProperties
 
 from i18n import tr, num, weight
 from candle import material
-from common import Terrain, heightfield, save_stl, on_bed, SEG
+from common import save_settings, Terrain, heightfield, save_stl, on_bed, SEG
 
 LAYOUT = {4: (2, 2), 6: (3, 2), 8: (4, 2)}
 
@@ -281,7 +281,7 @@ def generate(p, out_dir, log=print):
              out_dir, fn_prev)
     files[tr('Vorschau')] = fn_prev
     files[tr('Anleitung (PDF)')] = _guide(p, info, out_dir, fn_prev, top)
-    json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
+    files[tr('Einstellungen (zum Wiederladen)')] = save_settings(out_dir, 'eis', p, info)
     return dict(files=files, info=info, preview=fn_prev)
 
 
@@ -326,6 +326,9 @@ def _guide(p, info, out_dir, fn_prev, top):
                tr('Mit den Schlitzen zwischen Aussenform und Rahmen das Silikonteil samt Rahmen aus der Aussenform heben.'),
                tr('Die kleinen Silikonzapfen der Luftlöcher abschneiden und die Form vor dem ersten Gebrauch gründlich spülen.')],
         tips=[tr('Für Eis nur lebensmitteltaugliches Platin-Silikon verwenden, kein Zinn-Silikon.'),
+              tr('Die Aussenform nicht aus TPU drucken: Sie muss steif sein, damit die Metallstifte fest sitzen, Rahmen und Kern '
+                 'genau ausgerichtet sind, die Form unter dem Gewicht des Silikons nicht ausbeult und die Hebelschlitze Gegendruck '
+                 'geben. Sonst werden die Silikonwände ungleich dick.'),
               tr('Platin-Silikon härtet neben Schwefel, Latex oder frischem Kunstharz schlecht aus. Nitril- statt Latexhandschuhe tragen.'),
               tr('Ein Trennmittel ist bei PETG und PLA meist nicht nötig; ein dünner Film Vaseline auf dem Kern erleichtert das Entformen.')])
     return fn

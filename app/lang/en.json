@@ -197,7 +197,6 @@
  "Sockel {b} mm": "base {b} mm",
  "{s}, Überhöhung {e}×, Sockel {b} mm": "{s}, exaggeration {e}×, base {b} mm",
  "{n} Stück, Ø {d} mm, {h} mm hoch (alle Gipfel gleich hoch)": "{n} pieces, Ø {d} mm, {h} mm high (all summits at the same height)",
- "drucken: PETG oder PLA, Öffnung nach oben, ohne Stützen": "print: PETG or PLA, opening facing up, no supports",
  "drucken: PETG oder PLA, ohne Stützen": "print: PETG or PLA, no supports",
  "drucken in PETG, flach liegend": "print in PETG, lying flat",
  "drucken wie in der Datei: Platte unten, Würfel oben, ohne Stützen": "print as in the file: plate down, cubes up, no supports",
@@ -235,5 +234,13 @@
  "Offene Linien gravieren oder ritzen (als Linie). Geschlossene Konturen füllen oder als Linie schneiden.": "Engrave or score open lines (as line). Fill closed outlines or cut them as line.",
  "Zuerst einen Probeschnitt auf einem Reststück machen und die Werte anpassen.": "Do a test on a scrap piece first and adjust the settings.",
  "Den Umriss zuletzt schneiden, damit das Werkstück bis zum Schluss fest liegt.": "Cut the outline last, so the workpiece stays in place until the end.",
- "Beim Lasern gut lüften und das Gerät nie unbeaufsichtigt lassen.": "Ventilate well while lasering and never leave the machine unattended."
+ "Beim Lasern gut lüften und das Gerät nie unbeaufsichtigt lassen.": "Ventilate well while lasering and never leave the machine unattended.",
+ "drucken: PETG oder PLA, Öffnung nach oben, ohne Stützen. Oder TPU (95A): Die biegsame Form lässt sich leichter vom Beton lösen.": "print: PETG or PLA, opening facing up, no supports. Or TPU (95A): the flexible mold comes off the concrete more easily.",
+ "Eine Form aus TPU (95A) lässt sich zum Entformen biegen und vom Beton abziehen. Mit 3–4 Wänden drucken, damit sie beim Füllen nicht ausbeult, und langsam drucken (etwa 20–30 mm/s).": "A TPU (95A) mold can be bent and peeled off the concrete when demolding. Print it with 3–4 walls so it does not bulge when filled, and print slowly (about 20–30 mm/s).",
+ "Die Aussenform nicht aus TPU drucken: Sie muss steif sein, damit die Metallstifte fest sitzen, Rahmen und Kern genau ausgerichtet sind, die Form unter dem Gewicht des Silikons nicht ausbeult und die Hebelschlitze Gegendruck geben. Sonst werden die Silikonwände ungleich dick.": "Do not print the outer mold in TPU: it has to be stiff so the metal pins hold, frame and core stay aligned, the mold does not bulge under the weight of the silicone and the pry slots have something to push against. Otherwise the silicone walls get uneven.",
+ "Für Füllungen die Offset-Füllung (Offset Fill) wählen: Der Laser fährt entlang der Kontur statt Zeile für Zeile nach links und rechts. Das gibt bei Höhenlinien das schönste Ergebnis, ohne sichtbare Zeilen.": "For fills choose Offset Fill: the laser follows the outline instead of going left and right line by line. For contour lines this gives the nicest result, without visible scan lines.",
+ "Einstellungen laden …": "Load settings …",
+ "Einstellungen (zum Wiederladen)": "Settings (to load again)",
+ "Diese Datei enthält keine Einstellungen des Geländeformers.": "This file does not contain Geländeformer settings.",
+ "Einstellungen geladen: {f}": "Settings loaded: {f}"
 }

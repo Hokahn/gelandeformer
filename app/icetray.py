@@ -20,7 +20,8 @@ from common import save_settings, Terrain, heightfield, save_stl, on_bed, SEG
 LAYOUT = {4: (2, 2), 6: (3, 2), 8: (4, 2)}
 
 DEFAULTS = dict(
-    count=4, cubes=[], cube_d=50.0, cube_h=50.0, base=20.0, exag_mode='auto', exag=1.5, max_auto_exag=2.0,
+    count=4, cols=2, rows=2, cubes=[], cube_d=50.0, cube_h=50.0, base=20.0, exag_mode='auto', exag=1.5,
+    max_auto_exag=2.0, min_exag=1.0,  # mountains stay at least this steep (1 = natural), low valleys go flat
     draft=3.0, fillet=2.0, wall=4.0, floor=5.0, gap=14.0, plate_t=7.0, label='', grid=0.15, source='auto',
     rim=10.0, corner=15.0,          # silicone around the outer cups and corner radius: room for anchors in the frame
     pin_d=4.0, pin_press=0.1, pin_slip=0.4, pin_depth=10.0,  # steel dowel pins: press fit in the form, loose elsewhere
@@ -28,7 +29,7 @@ DEFAULTS = dict(
 )
 # chocolate: small pralines, free grid, round or n-gon, no frame in the silicone
 CHOCO_DEFAULTS = dict(DEFAULTS, kind='schoko', frame=False, shape='circle', n=6, cols=4, rows=3, cube_d=30.0, cube_h=14.0,
-                      base=4.0, max_auto_exag=3.0, draft=5.0, fillet=1.0, wall=3.0, floor=3.0, gap=6.0, plate_t=5.0,
+                      base=4.0, max_auto_exag=4.0, min_exag=1.0, draft=5.0, fillet=1.0, wall=3.0, floor=3.0, gap=6.0, plate_t=5.0,
                       rim=6.0, corner=8.0, grid=0.1)
 CHOCOLATE_DENSITY = 1.3  # g/cm³
 SILICONE_DENSITY = 1.1  # g/cm³, typical for platinum mould silicone; check the datasheet
@@ -110,10 +111,17 @@ def cube_terrain(c, p, log):
     T = Terrain(c['lon'], c['lat'], scale_den, R + 1.5, R + 1.5, p['grid'], p['source'], log)
     ins = shape_r(T.X, T.Y, p) <= R
     lo, hi = float(T.elev[ins].min()), float(T.elev[ins].max())
-    # order of priority: 1. total height, 2. minimum base, 3. exaggeration (fills the rest, at most the auto limit
-    # or the fixed factor), 4. the base is raised afterwards so every summit ends at the total height
-    cap = p['max_auto_exag'] if p['exag_mode'] == 'auto' else p['exag']
-    sv = min((p['cube_h'] - p['base']) / max(hi - lo, 1.0), T.s * cap)
+    # order of priority: 1. total height, 2. minimum base, 3. exaggeration: automatic fills the rest, between the
+    # minimum and the maximum, fixed is exact; 4. the base is raised so every summit ends at the total height.
+    # If the terrain is then too high for the room, its lowest parts are cut flat onto the base: the summit
+    # stays prominent instead of everything getting flatter.
+    room = p['cube_h'] - p['base']
+    if p['exag_mode'] == 'auto':
+        sv = min(max(room / max(hi - lo, 1.0), T.s * p.get('min_exag', 0)), T.s * p['max_auto_exag'])
+    else:
+        sv = T.s * p['exag']
+    if (hi - lo) * sv > room:
+        lo = hi - room / sv  # valleys below this height become flat base
     return dict(T=T, lo=lo, hi=hi, sv=sv, scale_den=scale_den, relief=(hi - lo) * sv)
 
 
@@ -125,7 +133,7 @@ def ice_cube(c, p, tt, top):
     rr = shape_r(T.X, T.Y, p)
     ins = rr <= R
     base = max(p['base'], top - tt['relief'])
-    h = base + (T.elev - lo) * sv
+    h = base + np.maximum(T.elev - lo, 0) * sv  # cut valleys lie flat on the base
     # fillet between draft cone and terrain: quarter circle tangent to the wall
     d = (R - 0.05 - (h - rho) * tan) - rr
     dd = np.clip(d, 0, rho)
@@ -157,19 +165,20 @@ def text_cs(txt, size):
 
 
 def generate(p, out_dir, log=print):
+    old = 'cols' not in p and int(p.get('count', 0)) in LAYOUT  # settings from before the free grid
     p = {**DEFAULTS, **p}
     os.makedirs(out_dir, exist_ok=True)
     choco = p.get('kind') == 'schoko'
-    if choco:
-        cols, rows = max(1, int(p['cols'])), max(1, int(p['rows']))
-        count = cols * rows
-    else:
-        count = int(p['count']); cols, rows = LAYOUT[count]
+    cols, rows = LAYOUT[int(p['count'])] if old else (max(1, int(p['cols'])), max(1, int(p['rows'])))
+    count = cols * rows
     FRAME = bool(p.get('frame', True))
     SG = segments(p)
     if not p['cubes']:
         raise ValueError(tr('Bitte mindestens einen Berg auf der Karte auswählen.'))
-    sel = [p['cubes'][i % len(p['cubes'])] for i in range(count)]  # fewer selections: repeat them
+    # each mountain as often as asked for ("Anzahl"), in order; too few: repeated from the start, too many: cut off
+    order = [i for i, c in enumerate(p['cubes']) for _ in range(max(1, int(c.get('times', 1) or 1)))]
+    pick = [order[i % len(order)] for i in range(count)]
+    sel = [p['cubes'][i] for i in pick]
     R_TOP = p['cube_d'] / 2; TAN = np.tan(np.radians(p['draft'])); R_EDGE = p['fillet']
     WALL, FLOOR, PLATE_T = p['wall'], p['floor'], p['plate_t']
     PITCH = 2 * R_TOP + p['gap']
@@ -192,13 +201,15 @@ def generate(p, out_dir, log=print):
 
     # first the terrain of every mountain, then one common summit height for all cubes
     terr = {}
-    for k, c in enumerate(p['cubes'][:count]):
-        log(tr('Würfel {k}/{n}: {name} ...', k=k + 1, n=min(count, len(p['cubes'])), name=c.get('name') or tr('Berg')))
-        terr[k] = cube_terrain(c, p, log)
+    used = sorted(set(pick))
+    for k, i in enumerate(used):
+        c = p['cubes'][i]
+        log(tr('Würfel {k}/{n}: {name} ...', k=k + 1, n=len(used), name=c.get('name') or tr('Berg')))
+        terr[i] = cube_terrain(c, p, log)
     top = p['cube_h']  # every relief fits below it (see cube_terrain), flatter ones get a higher base
     cubes, infos, hmaps = [], [], []
     for k, (c, pos) in enumerate(zip(sel, centres)):
-        ice, info, hm = ice_cube(c, p, terr[k % len(p['cubes'])], top)
+        ice, info, hm = ice_cube(c, p, terr[pick[k]], top)
         infos.append(info); hmaps.append(hm)
         cubes.append(ice.rotate((180, 0, 0)).translate((pos[0], pos[1], 0)))  # hangs upside down in the tray
     CUP_D = max(i['Hoehe_mm'] for i in infos)
@@ -333,17 +344,22 @@ def _finish(p, out_dir, log, choco, FRAME, frame, anchors, core, cavity, cubes_a
     return dict(files=files, info=info, preview=fn_prev)
 
 
+def mountain_rows(info):
+    """Each mountain once for the guide, with how many cavities it fills."""
+    count = {}
+    for i, w_ in enumerate(info['Wuerfel']):
+        k = (w_['name'] or tr('Würfel {k}', k=i + 1),
+             tr('{s}, Überhöhung {e}×, Sockel {b} mm', s=w_['Massstab'], e=num(w_['Ueberhoehung'], 2), b=num(w_['Sockel_mm'])))
+        count[k] = count.get(k, 0) + 1
+    return [(f'{name} ({n}×)', val) for (name, val), n in count.items()]
+
+
 def _guide(p, info, out_dir, fn_prev, top):
     import guide
     f1, f2, f3 = tr('1_Aussenform.stl'), tr('2_Rahmen_PETG.stl'), tr('3_Kern.stl')
     fn = tr('Anleitung.pdf')
     w = info['Material']['Reserve_g']
-    cubes = []  # each mountain once, even if it is used for several cubes
-    for i, w_ in enumerate(info['Wuerfel']):
-        row = (w_['name'] or tr('Würfel {k}', k=i + 1),
-               tr('{s}, Überhöhung {e}×, Sockel {b} mm', s=w_['Massstab'], e=num(w_['Ueberhoehung'], 2), b=num(w_['Sockel_mm'])))
-        if row not in cubes:
-            cubes.append(row)
+    cubes = mountain_rows(info)
     guide.write(
         f'{out_dir}/{fn}', f"{tr('Eiswürfelform')} – {tr('Anleitung')}",
         tr('Silikonform für Eiswürfel mit Gelände. Gedruckt werden Aussenform, Rahmen und Kern; das Silikon wird dazwischen '
@@ -393,12 +409,7 @@ def _guide_choco(p, info, out_dir, fn_prev, top):
     fn = tr('Anleitung.pdf')
     w = info['Material']['Reserve_g']
     form = tr('rund') if p.get('shape', 'circle') == 'circle' else tr('{n}-Eck', n=segments(p))
-    cubes = []
-    for i, w_ in enumerate(info['Wuerfel']):
-        row = (w_['name'] or tr('Würfel {k}', k=i + 1),
-               tr('{s}, Überhöhung {e}×, Sockel {b} mm', s=w_['Massstab'], e=num(w_['Ueberhoehung'], 2), b=num(w_['Sockel_mm'])))
-        if row not in cubes:
-            cubes.append(row)
+    cubes = mountain_rows(info)
     guide.write(
         f'{out_dir}/{fn}', f"{tr('Schokoladenform')} – {tr('Anleitung')}",
         tr('Silikonform für Pralinen mit Gelände. Gedruckt werden Aussenform und Kern; das Silikon wird dazwischen gegossen.'),

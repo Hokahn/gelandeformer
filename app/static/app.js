@@ -83,7 +83,10 @@ function inPoly(pt, poly) {
 // ---------------------------------------------------------------- fields
 const CUBES = ['eis', 'schoko'];  // modes with mountains picked on the map
 const isCubes = m => CUBES.includes(m);
-const cavities = p => mode === 'schoko' ? p.cols * p.rows : p.count;
+const cavities = p => p.cols * p.rows;
+const LAYOUT = { 4: [2, 2], 6: [3, 2], 8: [4, 2] };  // ice trays from before the free grid
+const fixOld = q => { if (q && q.count && !q.cols && LAYOUT[q.count]) [q.cols, q.rows] = LAYOUT[q.count]; return q; };
+const times = c => Math.max(1, parseInt(c.times) || 1);
 const SHAPE = { key: 'shape', label: 'Form', type: 'select', options: { circle: 'Kreis', ngon: 'N-Eck', rect: 'Rechteck' } };
 const F = {
   kerze: [
@@ -111,13 +114,15 @@ const F = {
   ],
   eis: [
     ['Würfel', [
-      { key: 'count', label: 'Anzahl Würfel', type: 'select', options: { 4: '4 (2×2)', 6: '6 (3×2)', 8: '8 (4×2)' } },
+      { key: 'cols', label: 'Spalten', type: 'num', step: 1, min: 1 },
+      { key: 'rows', label: 'Reihen', type: 'num', step: 1, min: 1 },
       { key: 'cube_d', label: 'Durchmesser', type: 'num', unit: 'mm' },
       { key: 'cube_h', label: 'Gesamthöhe', type: 'num', unit: 'mm' },
       { key: 'base', label: 'Sockel unter tiefstem Punkt', type: 'num', unit: 'mm' },
       { key: 'exag_mode', label: 'Überhöhung', type: 'select', options: { auto: 'automatisch', fixed: 'fix' } },
       { key: 'exag', label: 'Überhöhungsfaktor', type: 'num', step: 0.05, unit: '×', disabled: p => p.exag_mode === 'auto' },
       { key: 'max_auto_exag', label: 'max. automatisch', type: 'num', step: 0.1, unit: '×', disabled: p => p.exag_mode !== 'auto' },
+      { key: 'min_exag', label: 'min. automatisch (0 = aus)', type: 'num', step: 0.1, min: 0, unit: '×', disabled: p => p.exag_mode !== 'auto' },
     ]],
     ['Form-Details', [
       { key: 'fillet', label: 'Rundungen', type: 'num', step: 0.5, unit: 'mm' },
@@ -144,6 +149,7 @@ const F = {
       { key: 'exag_mode', label: 'Überhöhung', type: 'select', options: { auto: 'automatisch', fixed: 'fix' } },
       { key: 'exag', label: 'Überhöhungsfaktor', type: 'num', step: 0.05, unit: '×', disabled: p => p.exag_mode === 'auto' },
       { key: 'max_auto_exag', label: 'max. automatisch', type: 'num', step: 0.1, unit: '×', disabled: p => p.exag_mode !== 'auto' },
+      { key: 'min_exag', label: 'min. automatisch (0 = aus)', type: 'num', step: 0.1, min: 0, unit: '×', disabled: p => p.exag_mode !== 'auto' },
     ]],
     ['Form-Details', [
       { key: 'fillet', label: 'Rundungen', type: 'num', step: 0.5, unit: 'mm' },
@@ -251,13 +257,16 @@ function renderExtra() {
     $('#autoc').onclick = autoPlace;
     hint(t('Klick auf die Karte setzt die Mitte. Rosa Punkt am Rand ziehen = Grösse/Massstab. Kerzen (blau) frei verschieben.'));
   } else if (isCubes(mode)) {
-    box.innerHTML = `<h3>${t(mode === 'schoko' ? 'Berge ({n} ausgewählt, {c} Mulden)' : 'Berge ({n} ausgewählt, {c} Würfel)', { n: p.cubes.length, c: cavities(p) })}</h3>`;
+    const used = p.cubes.reduce((a, c) => a + times(c), 0);
+    box.innerHTML = `<h3>${t(mode === 'schoko' ? 'Berge ({n} ausgewählt, {s} von {c} Mulden)' : 'Berge ({n} ausgewählt, {s} von {c} Würfeln)', { n: p.cubes.length, s: used, c: cavities(p) })}</h3>`;
     p.cubes.forEach((c, i) => {
       const it = document.createElement('div'); it.className = 'item' + (i === p.active ? ' active' : '');
       const den = 2 * c.radius_m * 1000 / p.cube_d;
       it.innerHTML = `<div class="head"><input type="text" value="${c.name || ''}" placeholder="${t('Name')}"><button title="${t('Entfernen')}">✕</button></div>
-        <label class="row"><span>${t('Massstab 1:')}</span><input type="number" step="1000" value="${Math.round(den)}"></label>`;
-      const [name, sc] = it.querySelectorAll('input'), [del] = it.querySelectorAll('button');
+        <label class="row"><span>${t('Massstab 1:')}</span><input type="number" step="1000" value="${Math.round(den)}">
+          <span class="unit">${t('Anzahl')}</span><input class="times" type="number" min="1" step="1" value="${times(c)}" title="${t('So oft kommt dieser Berg in der Form vor')}"></label>`;
+      const [name, sc, tm] = it.querySelectorAll('input'), [del] = it.querySelectorAll('button');
+      tm.onchange = () => { c.times = times({ times: tm.value }); tm.value = c.times; save(); renderExtra(); draw(); };
       it.onclick = e => { if (p.active !== i) { p.active = i; renderExtra(); draw(); } };
       name.onchange = () => { c.name = name.value; save(); };
       sc.onchange = () => { c.radius_m = parseFloat(sc.value) * p.cube_d / 2000; save(); draw(); };
@@ -314,7 +323,7 @@ function draw() {
       (n ? L.polygon([...Array(n)].map((_, k) => toLL(c, c.radius_m * Math.cos(2 * Math.PI * k / n), c.radius_m * Math.sin(2 * Math.PI * k / n))), style)
          : L.circle([c.lat, c.lon], { radius: c.radius_m, ...style })).addTo(layer)
         .on('click', () => { p.active = i; renderExtra(); draw(); });
-      L.tooltip({ permanent: true, direction: 'top', className: '' }).setLatLng([c.lat + c.radius_m / M_LAT, c.lon]).setContent(c.name || t('Berg {n}', { n: i + 1 })).addTo(layer);
+      L.tooltip({ permanent: true, direction: 'top', className: '' }).setLatLng([c.lat + c.radius_m / M_LAT, c.lon]).setContent((c.name || t('Berg {n}', { n: i + 1 })) + (times(c) > 1 ? ` ×${times(c)}` : '')).addTo(layer);
       if (!act) return;
       const m = L.marker([c.lat, c.lon], { draggable: true, icon: dot('centre') }).addTo(layer);
       m.on('dragend', e => { const ll = e.target.getLatLng(); c.lat = ll.lat; c.lon = ll.lng; save(); draw(); });
@@ -513,7 +522,7 @@ $('#loadcfg').onchange = async () => {
     const j = JSON.parse(await f.text()), p = j.params || {};
     const m = j.Modus || (p.cubes ? (p.kind === 'schoko' ? 'schoko' : 'eis') : p.candles ? 'kerze' : p.interval !== undefined ? 'linien' : null);
     if (!m || !S[m]) throw new Error(t('Diese Datei enthält keine Einstellungen des Geländeformers.'));
-    const q = { ...p }; delete q.lang;
+    const q = fixOld({ ...p }); delete q.lang;
     if (q.source && D.sources[q.source]) $('#source').value = q.source;
     delete q.source;
     if (m === 'linien') { q.peakList = (q.peaks || []).map(k => ({ ...k, on: true, inside: true })); delete q.peaks; }
@@ -541,7 +550,7 @@ function save() { localStorage.setItem(STORE, JSON.stringify({ ...S, source: $('
   const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
   S = {
     kerze: { ...D.kerze, ...(saved.kerze || {}) },
-    eis: { ...D.eis, active: 0, ...(saved.eis || {}) },
+    eis: { ...D.eis, active: 0, ...fixOld(saved.eis ? { ...saved.eis } : {}) },
     schoko: { ...D.schoko, active: 0, ...(saved.schoko || {}) },
     linien: { ...D.linien, peakList: [], sortKey: 'ele', ...(saved.linien || {}) },
   };

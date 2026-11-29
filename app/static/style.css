@@ -44,6 +44,8 @@ button.primary:disabled { background: var(--accent-off); border-color: var(--acc
 .item { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; margin: 6px 0; }
 .item.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .item .row input { width: 80px; }
+.item .row input.times { width: 52px; }
+.item .row .unit { width: auto; }
 .item .head { display: flex; gap: 6px; align-items: center; }
 .item .head input { flex: 1; width: auto; }
 .btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }

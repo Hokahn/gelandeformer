@@ -55,10 +55,6 @@
  "Boden unter höchstem Gipfel": "Floor under highest peak",
  "Auflösung": "Resolution",
  "Würfel": "Cubes",
- "Anzahl Würfel": "Number of cubes",
- "4 (2×2)": "4 (2×2)",
- "6 (3×2)": "6 (3×2)",
- "8 (4×2)": "8 (4×2)",
  "Silikonwand": "Silicone wall",
  "Silikonboden": "Silicone floor",
  "Abstand zwischen Würfeln": "Gap between cubes",
@@ -90,7 +86,6 @@
  "+ Maxi-Teelicht": "+ Maxi tealight",
  "Automatisch platzieren": "Place automatically",
  "Klick auf die Karte setzt die Mitte. Rosa Punkt am Rand ziehen = Grösse/Massstab. Kerzen (blau) frei verschieben.": "Click on the map to set the centre. Drag the pink dot at the edge = size/scale. Move the candles (blue) freely.",
- "Berge ({n} ausgewählt, {c} Würfel)": "Mountains ({n} selected, {c} cubes)",
  "+ Berg in Kartenmitte": "+ Mountain at map centre",
  "„+ Berg“ fügt den Gipfel nahe der Kartenmitte hinzu. Klick auf die Karte verschiebt den aktiven Berg. Rosa Punkt ziehen = Massstab. Weniger Berge als Würfel werden wiederholt.": "“+ Mountain” adds the peak near the map centre. Click on the map to move the active mountain. Drag the pink dot = scale. With fewer mountains than cubes, they are repeated.",
  "Berg": "Mountain",
@@ -258,7 +253,6 @@
  "rund": "round",
  "{n}-Eck": "{n}-gon",
  "Form und Kern rechnen ...": "Building mold and core ...",
- "Berge ({n} ausgewählt, {c} Mulden)": "Mountains ({n} selected, {c} cavities)",
  "{n} Stück ({c} × {r}), {f}, Ø {d} mm, {h} mm hoch (alle Gipfel gleich hoch)": "{n} pieces ({c} × {r}), {f}, Ø {d} mm, {h} mm high (all summits at the same height)",
  "drucken wie in der Datei: Platte unten, Berge oben, ohne Stützen": "print as in the file: plate down, mountains up, no supports",
  "Silikonform für Pralinen mit Gelände. Gedruckt werden Aussenform und Kern; das Silikon wird dazwischen gegossen.": "Silicone mold for pralines with terrain. You print the outer mold and the core; the silicone is cast between them.",
@@ -271,5 +265,10 @@
  "Für Lebensmittel nur lebensmitteltaugliches Platin-Silikon verwenden, kein Zinn-Silikon.": "For food, use only food-safe platinum silicone, no tin silicone.",
  "Temperierte Schokolade glänzt und löst sich leichter. Die Form vorher nicht einfetten.": "Tempered chocolate is glossy and releases more easily. Do not grease the mold.",
  "Berge": "Mountains",
- "„+ Berg“ fügt den Gipfel nahe der Kartenmitte hinzu. Klick auf die Karte verschiebt den aktiven Berg. Rosa Punkt ziehen = Massstab. Weniger Berge als Mulden werden wiederholt.": "“+ Mountain” adds the peak near the map centre. Click on the map to move the active mountain. Drag the pink dot = scale. With fewer mountains than cavities, they are repeated."
+ "„+ Berg“ fügt den Gipfel nahe der Kartenmitte hinzu. Klick auf die Karte verschiebt den aktiven Berg. Rosa Punkt ziehen = Massstab. Weniger Berge als Mulden werden wiederholt.": "“+ Mountain” adds the peak near the map centre. Click on the map to move the active mountain. Drag the pink dot = scale. With fewer mountains than cavities, they are repeated.",
+ "min. automatisch (0 = aus)": "min. automatic (0 = off)",
+ "Anzahl": "Count",
+ "So oft kommt dieser Berg in der Form vor": "How many times this mountain appears in the mold",
+ "Berge ({n} ausgewählt, {s} von {c} Mulden)": "Mountains ({n} selected, {s} of {c} cavities)",
+ "Berge ({n} ausgewählt, {s} von {c} Würfeln)": "Mountains ({n} selected, {s} of {c} cubes)"
 }

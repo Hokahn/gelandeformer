@@ -7,6 +7,7 @@ import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.colors import LightSource
 
+from i18n import tr
 from common import (outline_mm, half_extent, cross_section, drafted_prism, Terrain, quarter_drop,
                     heightfield, save_stl, on_bed, hole_solid)
 
@@ -57,7 +58,7 @@ def auto_place(p, log=print):
         for (px, py, r) in placed:
             ok &= np.hypot(T.X - px, T.Y - py) >= r + pr + 4
         if not ok.any():
-            raise ValueError('Kein Platz mehr für eine weitere Kerze. Kleinere Kerzen oder grössere Form wählen.')
+            raise ValueError(tr('Kein Platz mehr für eine weitere Kerze. Kleinere Kerzen oder grössere Form wählen.'))
         i = np.argmin(np.where(ok, score, np.inf))
         px, py = T.X.flat[i], T.Y.flat[i]
         placed.append((px, py, pr))
@@ -70,7 +71,7 @@ def generate(p, out_dir, log=print):
     p = {**DEFAULTS, **p}
     os.makedirs(out_dir, exist_ok=True)
     rho = p['fillet']; tan = np.tan(np.radians(p['draft']))
-    log('Höhendaten laden ...')
+    log(tr('Höhendaten laden ...'))
     poly, T, inside = _setup(p, p['grid'], log)
     H, lo, hi, sv = _surface(p, T, inside)
 
@@ -82,7 +83,7 @@ def generate(p, out_dir, log=print):
         pr = c['d'] / 2 + p['pad_rim']
         pad = rp <= pr
         if not (pad & inside).any():
-            raise ValueError('Eine Kerze liegt ausserhalb der Form.')
+            raise ValueError(tr('Eine Kerze liegt ausserhalb der Form.'))
         h_pad = max(float(np.median(H[pad])), c['depth'] + p['min_bottom'])
         t = np.clip((rp - pr) / p['blend'], 0, 1); t = t * t * (3 - 2 * t)
         H = h_pad * (1 - t) + H * t
@@ -96,9 +97,9 @@ def generate(p, out_dir, log=print):
         drop = np.maximum(drop, quarter_drop(rp - (d + 0.6) / 2, rho))
     H = H - drop
     Hmax = float(H[inside].max())
-    log(f'Gelände: {lo:.0f}–{hi:.0f} m, Überhöhung {sv / T.s:.2f}x, Höhe {Hmax:.1f} mm')
+    log(tr('Gelände: {lo}–{hi} m, Überhöhung {ex}x, Höhe {h} mm', lo=f'{lo:.0f}', hi=f'{hi:.0f}', ex=f'{sv / T.s:.2f}', h=f'{Hmax:.1f}'))
 
-    log('Volumenmodell rechnen ...')
+    log(tr('Volumenmodell rechnen ...'))
     cs = cross_section(poly, rho)
     hf = heightfield(T.X, T.Y, H, -1.0)
     outline = drafted_prism(cs, -1, Hmax + 2, (Hmax + 2) * tan, 0)
@@ -112,24 +113,36 @@ def generate(p, out_dir, log=print):
     outer = drafted_prism(cs, 0, L, p['wall'], p['wall'] + (L + 1) * tan)
     mold = outer - inv
     if mold.status() != m3.Error.NoError or mold.volume() <= 0:
-        raise RuntimeError(f'Geometriefehler: {mold.status()}')
+        raise RuntimeError(tr('Geometriefehler: {s}', s=mold.status()))
 
     files = {}
-    log('STL schreiben ...')
-    save_stl(mold, f'{out_dir}/Form.stl'); files['Form (drucken)'] = 'Form.stl'
-    save_stl(on_bed(concrete), f'{out_dir}/Vorschau_Giessling.stl'); files['Giessling (Vorschau)'] = 'Vorschau_Giessling.stl'
+    log(tr('STL schreiben ...'))
+    fn_mold, fn_cast, fn_prev = tr('Form.stl'), tr('Vorschau_Giessling.stl'), tr('Vorschau.png')
+    save_stl(mold, f'{out_dir}/{fn_mold}'); files[tr('Form (drucken)')] = fn_mold
+    save_stl(on_bed(concrete), f'{out_dir}/{fn_cast}'); files[tr('Giessling (Vorschau)')] = fn_cast
 
     vol = concrete.volume() / 1000
     info = dict(Massstab=f"1:{p['scale_den']:.0f}", Ueberhoehung=round(sv / T.s, 2), Hoehe_mm=round(Hmax, 1),
                 Formhoehe_mm=round(L, 1), Gelaende_m=f'{lo:.0f}–{hi:.0f}', Volumen_cm3=round(vol),
-                Gewicht_Beton_kg=round(vol * 2.3 / 1000, 2), Kerzen=len(holes))
-    _preview(T, H, inside, poly, holes, info, out_dir)
-    files['Vorschau'] = 'Vorschau.png'
+                Gewicht_Beton_kg=round(vol * CONCRETE_DENSITY / 1000, 2), Kerzen=len(holes),
+                Material=material('Beton', vol, CONCRETE_DENSITY))
+    _preview(T, H, inside, poly, holes, info, out_dir, fn_prev)
+    files[tr('Vorschau')] = fn_prev
     json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
-    return dict(files=files, info=info, preview='Vorschau.png')
+    return dict(files=files, info=info, preview=fn_prev)
 
 
-def _preview(T, H, inside, poly, holes, info, out_dir):
+CONCRETE_DENSITY = 2.3  # g/cm³, mixed concrete or cement mortar
+RESERVE = 1.1            # mix 10 % more than the mold holds
+
+
+def material(kind, cm3, density):
+    """How much casting material to mix: volume, weight, and both with 10 % reserve."""
+    return dict(Art=kind, cm3=round(cm3), g=round(cm3 * density), Reserve_cm3=round(cm3 * RESERVE),
+                Reserve_g=round(cm3 * density * RESERVE), Dichte=density)
+
+
+def _preview(T, H, inside, poly, holes, info, out_dir, fn_prev):
     Hc = H.copy()
     for px, py, h_pad, d, depth, rp in holes:
         Hc[rp <= d / 2] = h_pad - depth
@@ -143,7 +156,7 @@ def _preview(T, H, inside, poly, holes, info, out_dir):
     a = np.linspace(0, 2 * np.pi, 100)
     for px, py, h_pad, d, depth, rp in holes:
         ax.plot(px + d / 2 * np.cos(a), py + d / 2 * np.sin(a), color='#0bd', lw=2)
-    ax.set_title('Draufsicht Giessling (Norden oben, mm)'); ax.set_aspect('equal')
+    ax.set_title(tr('Draufsicht Giessling (Norden oben, mm)')); ax.set_aspect('equal')
     ax2 = fig.add_subplot(1, 2, 2, projection='3d')
     st = max(1, int(Hn.shape[0] / 220))
     Xs, Ys, Zs = T.X[::st, ::st], T.Y[::st, ::st], Hn[::st, ::st]
@@ -152,8 +165,10 @@ def _preview(T, H, inside, poly, holes, info, out_dir):
     ax2.plot_surface(Xs, Ys, Zs, facecolors=rgb, rstride=1, cstride=1, linewidth=0, antialiased=False, shade=False)
     r = max(abs(e) for e in ext)
     ax2.set_xlim(-r, r); ax2.set_ylim(-r, r); ax2.set_zlim(0, r); ax2.set_box_aspect((1, 1, .5)); ax2.view_init(35, -60); ax2.set_axis_off()
-    ax2.set_title('  '.join(f'{k}: {v}' for k, v in info.items() if k in ('Massstab', 'Ueberhoehung', 'Hoehe_mm', 'Gewicht_Beton_kg')), fontsize=10)
-    plt.tight_layout(); plt.savefig(f'{out_dir}/Vorschau.png'); plt.close(fig)
+    mat = info['Material']
+    ax2.set_title(tr('Massstab {s}   Überhöhung {e}×   Höhe {h} mm   Beton {v} cm³ ≈ {kg} kg', s=info['Massstab'],
+                     e=info['Ueberhoehung'], h=info['Hoehe_mm'], v=mat['cm3'], kg=round(mat['g'] / 1000, 2)), fontsize=10)
+    plt.tight_layout(); plt.savefig(f'{out_dir}/{fn_prev}'); plt.close(fig)
 
 
 if __name__ == '__main__':

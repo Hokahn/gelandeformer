@@ -6,25 +6,38 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/static/style.css">
+<script>  // set the colour scheme before the page is drawn, so it does not flash light
+  (function () {
+    const v = localStorage.getItem('gelaendeformer-theme') || 'system';
+    const dark = v === 'dark' || (v === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  })();
+</script>
 </head>
 <body>
 <aside id="panel">
   <header>
-    <h1>Geländeformer</h1>
+    <div class="top"><h1>Geländeformer</h1>
+      <select id="theme" title="Darstellung" data-i18n-title="Darstellung">
+        <option value="system" data-i18n="Wie Windows">Wie Windows</option>
+        <option value="light" data-i18n="Hell">Hell</option>
+        <option value="dark" data-i18n="Dunkel">Dunkel</option>
+      </select>
+      <select id="lang" title="Sprache / Language"></select></div>
     <nav id="tabs">
-      <button data-mode="kerze" class="active">Kerzenhalter</button>
-      <button data-mode="eis">Eiswürfelform</button>
-      <button data-mode="linien">Höhenlinien</button>
+      <button data-mode="kerze" class="active" data-i18n="Kerzenhalter">Kerzenhalter</button>
+      <button data-mode="eis" data-i18n="Eiswürfelform">Eiswürfelform</button>
+      <button data-mode="linien" data-i18n="Höhenlinien">Höhenlinien</button>
     </nav>
   </header>
   <div id="scroll">
     <section class="group">
-      <label class="row">Höhendaten
+      <label class="row"><span data-i18n="Höhendaten">Höhendaten</span>
         <select id="source"></select>
       </label>
       <form id="search" class="row">
-        <input id="q" placeholder="Ort oder Berg suchen …">
-        <button>Suchen</button>
+        <input id="q" placeholder="Ort oder Berg suchen …" data-i18n-ph="Ort oder Berg suchen …">
+        <button data-i18n="Suchen">Suchen</button>
       </form>
       <p class="hint" id="hint"></p>
     </section>
@@ -32,14 +45,14 @@
     <section class="group" id="extra"></section>
   </div>
   <footer>
-    <button id="go" class="primary">Generieren</button>
+    <button id="go" class="primary" data-i18n="Generieren">Generieren</button>
     <div id="status"></div>
   </footer>
 </aside>
 <main>
   <div id="map"></div>
   <div id="result" hidden>
-    <div class="bar"><strong>Ergebnis</strong><span id="rinfo"></span><button id="ropen">Ordner öffnen</button><button id="rclose" title="Schliessen">✕</button></div>
+    <div class="bar"><strong data-i18n="Ergebnis">Ergebnis</strong><span id="rinfo"></span><button id="ropen" data-i18n="Ordner öffnen">Ordner öffnen</button><button id="rclose" title="Schliessen" data-i18n-title="Schliessen">✕</button></div>
     <div class="body"><img id="rimg" alt="Vorschau"><div id="rfiles"></div></div>
   </div>
 </main>

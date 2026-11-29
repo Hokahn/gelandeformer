@@ -12,6 +12,7 @@ from PIL import Image
 import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
+from i18n import tr
 from common import outline_mm, half_extent, Terrain
 
 FT = 0.3048
@@ -47,7 +48,7 @@ def generate(p, out_dir, log=print):
     os.makedirs(out_dir, exist_ok=True)
     poly = outline_mm(p['shape'], p['size_w'], p['size_h'], int(p['n']), p['rot'])
     hx, hy = half_extent(poly)
-    log('Höhendaten laden ...')
+    log(tr('Höhendaten laden ...'))
     T = Terrain(p['lon'], p['lat'], p['scale_den'], hx + 2, hy + 2, p['res_mm'], p['source'], log, smooth=0)
     Z = ndimage.gaussian_filter(T.elev.astype(float), p['smooth']) if p['smooth'] > 0 else T.elev.astype(float)
     shape = Polygon(poly)
@@ -58,7 +59,7 @@ def generate(p, out_dir, log=print):
     first = np.ceil(lo / step) * step
     levels = np.arange(first, hi + step, step)
     k_major = int(p['major_every'])
-    log(f'{len(levels)} Höhenlinien ({lo:.0f}–{hi:.0f} m) ...')
+    log(tr('{n} Höhenlinien ({lo}–{hi} m) ...', n=len(levels), lo=f'{lo:.0f}', hi=f'{hi:.0f}'))
 
     gen = contourpy.contour_generator(T.X[0], T.Y[:, 0], Z, line_type=contourpy.LineType.Separate)
     minor, major = [], []  # (level, LineString) in mm, y north
@@ -149,24 +150,25 @@ def generate(p, out_dir, log=print):
         for name, lines, w in (('Linien', minor_l, p['line_w']), ('Hauptlinien', major_l, p['major_w'])):
             if lines:
                 g = unary_union([l.buffer(w / 2, cap_style='round', join_style='round', quad_segs=4) for l in lines]).intersection(shape)
-                svg.append(f'<g id="{name}" fill="none" stroke="{LAYER[name]}" stroke-width="0.05"><path fill-rule="evenodd" d="{d_poly(g)}"/></g>')
+                svg.append(f'<g id="{tr(name)}" fill="none" stroke="{LAYER[name]}" stroke-width="0.05"><path fill-rule="evenodd" d="{d_poly(g)}"/></g>')
     else:
         for name, lines, w in (('Linien', minor_l, 0.1), ('Hauptlinien', major_l, 0.2)):
             if lines:
-                svg.append(f'<g id="{name}" fill="none" stroke="{LAYER[name]}" stroke-width="{w}">' + ''.join(f'<path d="{d_line(l)}"/>' for l in lines) + '</g>')
+                svg.append(f'<g id="{tr(name)}" fill="none" stroke="{LAYER[name]}" stroke-width="{w}">' + ''.join(f'<path d="{d_line(l)}"/>' for l in lines) + '</g>')
     if label_geoms:
-        svg.append(f'<g id="Beschriftung" fill="{LAYER["Beschriftung"]}" stroke="none"><path fill-rule="evenodd" d="{" ".join(d_poly(g) for g in label_geoms)}"/></g>')
+        svg.append(f'<g id="{tr("Beschriftung")}" fill="{LAYER["Beschriftung"]}" stroke="none"><path fill-rule="evenodd" d="{" ".join(d_poly(g) for g in label_geoms)}"/></g>')
     if peak_geoms:
-        svg.append(f'<g id="Gipfel" fill="{LAYER["Gipfel"]}" stroke="none"><path fill-rule="evenodd" d="{" ".join(d_poly(g) for g in peak_geoms)}"/></g>')
-    svg.append(f'<g id="Umriss" fill="none" stroke="{LAYER["Umriss"]}" stroke-width="0.2"><path d="{d_poly(shape)}"/></g>')
+        svg.append(f'<g id="{tr("Gipfel")}" fill="{LAYER["Gipfel"]}" stroke="none"><path fill-rule="evenodd" d="{" ".join(d_poly(g) for g in peak_geoms)}"/></g>')
+    svg.append(f'<g id="{tr("Umriss")}" fill="none" stroke="{LAYER["Umriss"]}" stroke-width="0.2"><path d="{d_poly(shape)}"/></g>')
     svg.append('</svg>')
-    with open(f'{out_dir}/Hoehenlinien.svg', 'w', encoding='utf-8') as f:
+    fn_svg, fn_png, fn_prev = tr('Hoehenlinien.svg'), tr('Hoehenkarte_16bit.png'), tr('Vorschau.png')
+    with open(f'{out_dir}/{fn_svg}', 'w', encoding='utf-8') as f:
         f.write('\n'.join(svg))
 
     # ---------------- 16-bit height map (black = lowest, white = highest, outside = 0)
     hm = np.zeros(Z.shape, np.uint16)
     hm[inside] = (1 + (Z[inside] - lo) / max(hi - lo, 1) * 65534).astype(np.uint16)
-    Image.fromarray(hm).save(f'{out_dir}/Hoehenkarte_16bit.png')
+    Image.fromarray(hm).save(f'{out_dir}/{fn_png}')
 
     # ---------------- preview
     fig, ax = plt.subplots(figsize=(12, 12 * H / W), dpi=90)
@@ -187,13 +189,13 @@ def generate(p, out_dir, log=print):
                 ax.fill(*pg.exterior.xy, color=col, lw=0)
                 for r in pg.interiors: ax.fill(*r.xy, color='w', lw=0)
     ax.plot(*shape.exterior.xy, color=LAYER['Umriss'], lw=1.5)
-    ax.set_aspect('equal'); ax.set_axis_off(); plt.tight_layout(); plt.savefig(f'{out_dir}/Vorschau.png'); plt.close(fig)
+    ax.set_aspect('equal'); ax.set_axis_off(); plt.tight_layout(); plt.savefig(f'{out_dir}/{fn_prev}'); plt.close(fig)
 
     info = dict(Massstab=f"1:{p['scale_den']:.0f}", Groesse_mm=f'{W:.0f} x {H:.0f}', Linien=len(levels),
                 Gelaende_m=f'{lo:.0f}–{hi:.0f}', Gipfel=len(peak_geoms))
     json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
-    return dict(files={'SVG für Laser': 'Hoehenlinien.svg', 'Höhenkarte 16 bit': 'Hoehenkarte_16bit.png', 'Vorschau': 'Vorschau.png'},
-                info=info, preview='Vorschau.png')
+    return dict(files={tr('SVG für Laser'): fn_svg, tr('Höhenkarte 16 bit'): fn_png, tr('Vorschau'): fn_prev},
+                info=info, preview=fn_prev)
 
 
 if __name__ == '__main__':

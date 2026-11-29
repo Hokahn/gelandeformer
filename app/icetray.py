@@ -12,6 +12,8 @@ from matplotlib.colors import LightSource
 from matplotlib.textpath import TextPath
 from matplotlib.font_manager import FontProperties
 
+from i18n import tr
+from candle import material
 from common import Terrain, heightfield, save_stl, on_bed, SEG
 
 LAYOUT = {4: (2, 2), 6: (3, 2), 8: (4, 2)}
@@ -23,6 +25,7 @@ DEFAULTS = dict(
     pin_d=4.0, pin_press=0.1, pin_slip=0.4, pin_depth=10.0,  # steel dowel pins: press fit in the form, loose elsewhere
     label_depth=1.4,
 )
+SILICONE_DENSITY = 1.1  # g/cm³, typical for platinum mould silicone; check the datasheet
 ANCHOR_R, ANCHOR_CS, ANCHOR_STEP = 2.0, 0.8, 10.0  # anchor holes in the frame: radius, 45° countersink per side, spacing
 
 
@@ -127,7 +130,7 @@ def generate(p, out_dir, log=print):
     os.makedirs(out_dir, exist_ok=True)
     count = int(p['count']); cols, rows = LAYOUT[count]
     if not p['cubes']:
-        raise ValueError('Bitte mindestens einen Berg auf der Karte auswählen.')
+        raise ValueError(tr('Bitte mindestens einen Berg auf der Karte auswählen.'))
     sel = [p['cubes'][i % len(p['cubes'])] for i in range(count)]  # fewer selections: repeat them
     R_TOP = p['cube_d'] / 2; TAN = np.tan(np.radians(p['draft'])); R_EDGE = p['fillet']
     WALL, FLOOR, PLATE_T = p['wall'], p['floor'], p['plate_t']
@@ -150,14 +153,14 @@ def generate(p, out_dir, log=print):
 
     cubes, infos, hmaps = [], [], []
     for k, (c, pos) in enumerate(zip(sel, centres)):
-        log(f'Würfel {k + 1}/{count}: {c.get("name") or "Berg"} ...')
+        log(tr('Würfel {k}/{n}: {name} ...', k=k + 1, n=count, name=c.get('name') or tr('Berg')))
         ice, info, hm = ice_cube(c, p, log)
         infos.append(info); hmaps.append(hm)
         cubes.append(ice.rotate((180, 0, 0)).translate((pos[0], pos[1], 0)))  # hangs upside down in the tray
     CUP_D = max(i['Hoehe_mm'] for i in infos)
     TRAY_D = CUP_D + FLOOR
     cubes_all = m3.Manifold.batch_boolean(cubes, m3.OpType.Add)
-    log('Form, Rahmen und Kern rechnen ...')
+    log(tr('Form, Rahmen und Kern rechnen ...'))
 
     # silicone region: plate with rounded top/bottom edges + one drafted foot per cup
     t = np.linspace(0, R_EDGE, 12); o = R_EDGE - np.sqrt(np.maximum(R_EDGE ** 2 - (R_EDGE - t) ** 2, 0))
@@ -241,27 +244,32 @@ def generate(p, out_dir, log=print):
 
     for nm, mm in [('Silikon', silicone), ('Kern', core), ('Aussenform', form), ('Rahmen', frame)]:
         if mm.status() != m3.Error.NoError or mm.volume() <= 0:
-            raise RuntimeError(f'Geometriefehler im Teil {nm}: {mm.status()}')
+            raise RuntimeError(tr('Geometriefehler im Teil {part}: {s}', part=tr(nm), s=mm.status()))
 
-    log('STL schreiben ...')
+    log(tr('STL schreiben ...'))
     files = {}
-    save_stl(on_bed(form), f'{out_dir}/1_Aussenform.stl'); files['1 Aussenform (drucken)'] = '1_Aussenform.stl'
-    save_stl(on_bed(frame), f'{out_dir}/2_Rahmen_PETG.stl'); files['2 Rahmen PETG (drucken)'] = '2_Rahmen_PETG.stl'
-    save_stl(on_bed(core.rotate((180, 0, 0))), f'{out_dir}/3_Kern.stl'); files['3 Kern (drucken)'] = '3_Kern.stl'
-    save_stl(on_bed(silicone), f'{out_dir}/Vorschau_Silikon.stl'); files['Silikonform (Vorschau)'] = 'Vorschau_Silikon.stl'
+    for label, fn, mm in [('1 Aussenform (drucken)', '1_Aussenform.stl', on_bed(form)),
+                          ('2 Rahmen PETG (drucken)', '2_Rahmen_PETG.stl', on_bed(frame)),
+                          ('3 Kern (drucken)', '3_Kern.stl', on_bed(core.rotate((180, 0, 0)))),
+                          ('Silikonform (Vorschau)', 'Vorschau_Silikon.stl', on_bed(silicone))]:
+        save_stl(mm, f'{out_dir}/{tr(fn)}'); files[tr(label)] = tr(fn)
     info = dict(Wuerfel=infos, Becher_tiefe_mm=round(CUP_D, 1), Wand_unten_mm=round(WALL, 1),
                 Silikon_cm3=round(silicone.volume() / 1000), Eis_cm3=round(cubes_all.volume() / 1000),
                 Rahmen_mm=f'{2 * FR_HX:.0f} x {2 * FR_HY:.0f}', Verankerungen=len(anchors),
-                Stifte=f'4 Zylinderstifte {PIN_D:g} × {pin_len} mm (ISO 2338 / ISO 8734). Sie sitzen {depth:g} mm tief '
-                       f'in der Aussenform und ragen {pin_len - lo_len + 4:.1f} mm in den Deckel.')
-    _preview(hmaps, infos, p['grid'], [('Aussenform', form, (.55, .7, .9)), ('Rahmen PETG', frame, (.95, .6, .3)),
-                                       ('Kern', core.rotate((180, 0, 0)), (.7, .85, .6)), ('Silikon', silicone, (.9, .5, .5))], out_dir)
-    files['Vorschau'] = 'Vorschau.png'
+                Stifte=tr('4 Zylinderstifte {d} × {l} mm (ISO 2338 / ISO 8734). Sie sitzen {depth} mm tief in der Aussenform und ragen {lid} mm in den Deckel.',  # noqa: E501
+                           d=f'{PIN_D:g}', l=pin_len, depth=f'{depth:g}',
+                          lid=f'{pin_len - lo_len + 4:.1f}'),
+                Material=material('Silikon', silicone.volume() / 1000, SILICONE_DENSITY))
+    fn_prev = tr('Vorschau.png')
+    _preview(hmaps, infos, p['grid'], [(tr('Aussenform'), form, (.55, .7, .9)), (tr('Rahmen PETG'), frame, (.95, .6, .3)),
+                                       (tr('Kern'), core.rotate((180, 0, 0)), (.7, .85, .6)), (tr('Silikon'), silicone, (.9, .5, .5))],
+             out_dir, fn_prev)
+    files[tr('Vorschau')] = fn_prev
     json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
-    return dict(files=files, info=info, preview='Vorschau.png')
+    return dict(files=files, info=info, preview=fn_prev)
 
 
-def _preview(hmaps, infos, g, parts, out_dir):
+def _preview(hmaps, infos, g, parts, out_dir, fn_prev):
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
     n = len(hmaps)
     fig = plt.figure(figsize=(4 * max(n, 4), 9), dpi=70)
@@ -269,7 +277,7 @@ def _preview(hmaps, infos, g, parts, out_dir):
         ax = fig.add_subplot(2, max(n, 4), k + 1)
         hs = LightSource(315, 40).hillshade(np.nan_to_num(hm), vert_exag=1, dx=g, dy=g); hs[np.isnan(hm)] = 1
         ax.imshow(hs, cmap='gray', vmin=0, vmax=1); ax.set_axis_off()
-        ax.set_title(f"{inf['name'] or 'Würfel ' + str(k + 1)}\n{inf['Massstab']}  {inf['Ueberhoehung']}x", fontsize=11)
+        ax.set_title(f"{inf['name'] or tr('Würfel {k}', k=k + 1)}\n{inf['Massstab']}  {inf['Ueberhoehung']}x", fontsize=11)
     for k, (title, man, col) in enumerate(parts):
         ax = fig.add_subplot(2, 4, 5 + k, projection='3d')
         mm = on_bed(man).simplify(0.3).to_mesh()
@@ -280,7 +288,7 @@ def _preview(hmaps, infos, g, parts, out_dir):
         lim = np.abs(V[:, :2]).max()
         ax.set_xlim(-lim, lim); ax.set_ylim(-lim, lim); ax.set_zlim(0, lim); ax.set_box_aspect((1, 1, .5))
         ax.view_init(35, -60); ax.set_axis_off(); ax.set_title(title, fontsize=12)
-    plt.tight_layout(); plt.savefig(f'{out_dir}/Vorschau.png'); plt.close(fig)
+    plt.tight_layout(); plt.savefig(f'{out_dir}/{fn_prev}'); plt.close(fig)
 
 
 if __name__ == '__main__':

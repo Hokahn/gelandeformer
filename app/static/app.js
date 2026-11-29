@@ -6,6 +6,41 @@ let mode = 'kerze';
 let S = {};                   // state per mode
 const STORE = 'gelaendeformer-v1';
 
+// ---------------------------------------------------------------- language
+// German is the source language. T maps German text -> current language (lang/<code>.json, served by /api/lang).
+let T = {}, LANG = 'de';
+const LANG_STORE = 'gelaendeformer-lang';
+const t = (s, v = {}) => Object.entries(v).reduce((r, [k, x]) => r.replaceAll(`{${k}}`, x), T[s] ?? s);
+const nf = (x, d = 0) => Number(x).toLocaleString(LANG, { maximumFractionDigits: d });
+
+function applyStatic() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => el.placeholder = t(el.dataset.i18nPh));
+  document.querySelectorAll('[data-i18n-title]').forEach(el => el.title = t(el.dataset.i18nTitle));
+  if (D) [...$('#source').options].forEach(o => o.text = t(D.sources[o.value]));
+  buildLayerControl();
+}
+
+// ---------------------------------------------------------------- light / dark
+const THEME_STORE = 'gelaendeformer-theme', darkMQ = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const v = localStorage.getItem(THEME_STORE) || 'system';
+  $('#theme').value = v;
+  document.documentElement.dataset.theme = v === 'dark' || (v === 'system' && darkMQ.matches) ? 'dark' : 'light';
+}
+$('#theme').onchange = () => { localStorage.setItem(THEME_STORE, $('#theme').value); applyTheme(); };
+darkMQ.addEventListener('change', applyTheme);  // "Wie Windows" follows a switch in Windows right away
+applyTheme();
+
+async function setLang(code) {
+  LANG = code;
+  T = code === 'de' ? {} : await (await fetch('/api/lang/' + code)).json();
+  localStorage.setItem(LANG_STORE, code);
+  applyStatic();
+  if (S[mode]) { renderFields(); draw(); }
+}
+
 // ---------------------------------------------------------------- map
 const map = L.map('map', { zoomControl: true }).setView([46.565, 7.996], 12);
 const base = {
@@ -15,7 +50,11 @@ const base = {
   'swisstopo Luftbild': L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg', { maxZoom: 20, attribution: '© swisstopo' }),
 };
 base['OpenTopoMap'].addTo(map);
-L.control.layers(base).addTo(map);
+let layerCtl = null;
+function buildLayerControl() {  // rebuilt on language change, the layer names are translated
+  if (layerCtl) layerCtl.remove();
+  layerCtl = L.control.layers(Object.fromEntries(Object.entries(base).map(([k, l]) => [t(k), l]))).addTo(map);
+}
 L.control.scale({ imperial: false }).addTo(map);
 const layer = L.layerGroup().addTo(map);
 
@@ -124,15 +163,15 @@ function renderFields() {
   box.innerHTML = '';
   for (const [title, fields] of F[mode]) {
     const g = document.createElement('div');
-    g.innerHTML = `<h3>${title}</h3>`;
+    g.innerHTML = `<h3>${t(title)}</h3>`;
     for (const f of fields) {
       if (f.show && !f.show(p)) continue;
       const row = document.createElement('label'); row.className = 'row';
-      row.innerHTML = `<span>${val(f, p, 'label')}</span>`;
+      row.innerHTML = `<span>${t(val(f, p, 'label'))}</span>`;
       let el;
       if (f.type === 'select') {
         el = document.createElement('select');
-        for (const [k, v] of Object.entries(f.options)) el.add(new Option(v, k));
+        for (const [k, v] of Object.entries(f.options)) el.add(new Option(t(v), k));
         el.value = String(p[f.key]);
       } else if (f.type === 'check') {
         el = document.createElement('input'); el.type = 'checkbox'; el.checked = !!p[f.key];
@@ -163,12 +202,12 @@ function renderExtra() {
   const box = $('#extra'), p = S[mode];
   box.innerHTML = '';
   if (mode === 'kerze') {
-    box.innerHTML = '<h3>Kerzen</h3>';
+    box.innerHTML = `<h3>${t('Kerzen')}</h3>`;
     p.candles.forEach((c, i) => {
       const it = document.createElement('div'); it.className = 'item';
-      it.innerHTML = `<div class="head"><b>Kerze ${i + 1}</b><span style="flex:1"></span><button title="Entfernen">✕</button></div>
-        <label class="row"><span>Loch-Durchmesser</span><input type="number" step="0.5" value="${c.d}"><span class="unit">mm</span></label>
-        <label class="row"><span>Tiefe</span><input type="number" step="0.5" value="${c.depth}"><span class="unit">mm</span></label>`;
+      it.innerHTML = `<div class="head"><b>${t('Kerze {n}', { n: i + 1 })}</b><span style="flex:1"></span><button title="${t('Entfernen')}">✕</button></div>
+        <label class="row"><span>${t('Loch-Durchmesser')}</span><input type="number" step="0.5" value="${c.d}"><span class="unit">mm</span></label>
+        <label class="row"><span>${t('Tiefe')}</span><input type="number" step="0.5" value="${c.depth}"><span class="unit">mm</span></label>`;
       const [del] = it.querySelectorAll('button'), [d, dep] = it.querySelectorAll('input');
       del.onclick = () => { p.candles.splice(i, 1); save(); renderExtra(); draw(); };
       d.onchange = () => { c.d = parseFloat(d.value); save(); draw(); };
@@ -176,20 +215,20 @@ function renderExtra() {
       box.appendChild(it);
     });
     const b = document.createElement('div'); b.className = 'btns';
-    b.innerHTML = '<button id="addc">+ Kerze (Teelicht)</button><button id="addm">+ Maxi-Teelicht</button><button id="autoc">Automatisch platzieren</button>';
+    b.innerHTML = `<button id="addc">${t('+ Kerze (Teelicht)')}</button><button id="addm">${t('+ Maxi-Teelicht')}</button><button id="autoc">${t('Automatisch platzieren')}</button>`;
     box.appendChild(b);
     const add = (d, depth) => { const [x, y] = [0, 0]; p.candles.push({ d, depth, lat: p.lat, lon: p.lon }); save(); renderExtra(); draw(); };
     $('#addc').onclick = () => add(40, 15);
     $('#addm').onclick = () => add(60.5, 22);
     $('#autoc').onclick = autoPlace;
-    hint('Klick auf die Karte setzt die Mitte. Rosa Punkt am Rand ziehen = Grösse/Massstab. Kerzen (blau) frei verschieben.');
+    hint(t('Klick auf die Karte setzt die Mitte. Rosa Punkt am Rand ziehen = Grösse/Massstab. Kerzen (blau) frei verschieben.'));
   } else if (mode === 'eis') {
-    box.innerHTML = `<h3>Berge (${p.cubes.length} ausgewählt, ${p.count} Würfel)</h3>`;
+    box.innerHTML = `<h3>${t('Berge ({n} ausgewählt, {c} Würfel)', { n: p.cubes.length, c: p.count })}</h3>`;
     p.cubes.forEach((c, i) => {
       const it = document.createElement('div'); it.className = 'item' + (i === p.active ? ' active' : '');
       const den = 2 * c.radius_m * 1000 / p.cube_d;
-      it.innerHTML = `<div class="head"><input type="text" value="${c.name || ''}" placeholder="Name"><button title="Entfernen">✕</button></div>
-        <label class="row"><span>Massstab 1:</span><input type="number" step="1000" value="${Math.round(den)}"></label>`;
+      it.innerHTML = `<div class="head"><input type="text" value="${c.name || ''}" placeholder="${t('Name')}"><button title="${t('Entfernen')}">✕</button></div>
+        <label class="row"><span>${t('Massstab 1:')}</span><input type="number" step="1000" value="${Math.round(den)}"></label>`;
       const [name, sc] = it.querySelectorAll('input'), [del] = it.querySelectorAll('button');
       it.onclick = e => { if (p.active !== i) { p.active = i; renderExtra(); draw(); } };
       name.onchange = () => { c.name = name.value; save(); };
@@ -198,19 +237,19 @@ function renderExtra() {
       box.appendChild(it);
     });
     const b = document.createElement('div'); b.className = 'btns';
-    b.innerHTML = '<button id="addb">+ Berg in Kartenmitte</button>';
+    b.innerHTML = `<button id="addb">${t('+ Berg in Kartenmitte')}</button>`;
     box.appendChild(b);
     $('#addb').onclick = () => addCube(map.getCenter());
-    hint('„+ Berg“ fügt den Gipfel nahe der Kartenmitte hinzu. Klick auf die Karte verschiebt den aktiven Berg. Rosa Punkt ziehen = Massstab. Weniger Berge als Würfel werden wiederholt.');
+    hint(t('„+ Berg“ fügt den Gipfel nahe der Kartenmitte hinzu. Klick auf die Karte verschiebt den aktiven Berg. Rosa Punkt ziehen = Massstab. Weniger Berge als Würfel werden wiederholt.'));
   } else {
-    box.innerHTML = '<h3>Gipfel im Ausschnitt</h3>';
+    box.innerHTML = `<h3>${t('Gipfel im Ausschnitt')}</h3>`;
     const b = document.createElement('div'); b.className = 'btns';
-    b.innerHTML = '<button id="loadp">Gipfel laden</button><button id="allp">alle</button><button id="nonep">keine</button>';
+    b.innerHTML = `<button id="loadp">${t('Gipfel laden')}</button><button id="allp">${t('alle')}</button><button id="nonep">${t('keine')}</button>`;
     box.appendChild(b);
     const wrap = document.createElement('div'); wrap.className = 'tablewrap'; wrap.style.marginTop = '8px';
     const sortK = p.sortKey || 'ele';
     const list = [...p.peakList].filter(k => k.inside).sort((a, b) => sortK === 'name' ? a.name.localeCompare(b.name) : (b.ele ?? -1) - (a.ele ?? -1));
-    wrap.innerHTML = `<table><thead><tr><th></th><th data-k="name">Name ${sortK === 'name' ? '▲' : ''}</th><th data-k="ele" class="num">Höhe ${sortK === 'ele' ? '▼' : ''}</th></tr></thead><tbody></tbody></table>`;
+    wrap.innerHTML = `<table><thead><tr><th></th><th data-k="name">${t('Name')} ${sortK === 'name' ? '▲' : ''}</th><th data-k="ele" class="num">${t('Höhe')} ${sortK === 'ele' ? '▼' : ''}</th></tr></thead><tbody></tbody></table>`;
     const tb = wrap.querySelector('tbody');
     for (const k of list) {
       const tr = document.createElement('tr');
@@ -220,11 +259,11 @@ function renderExtra() {
     }
     wrap.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => { p.sortKey = th.dataset.k; renderExtra(); });
     if (list.length) box.appendChild(wrap);
-    else { const e = document.createElement('p'); e.className = 'hint'; e.textContent = 'Noch keine Gipfel geladen.'; box.appendChild(e); }
+    else { const e = document.createElement('p'); e.className = 'hint'; e.textContent = t('Noch keine Gipfel geladen.'); box.appendChild(e); }
     $('#loadp').onclick = loadPeaks;
     $('#allp').onclick = () => { p.peakList.forEach(k => k.on = true); save(); renderExtra(); draw(); };
     $('#nonep').onclick = () => { p.peakList.forEach(k => k.on = false); save(); renderExtra(); draw(); };
-    hint('Klick auf die Karte setzt die Mitte. Rosa Punkt ziehen = Grösse/Massstab. Gipfel per Häkchen an- oder abwählen.');
+    hint(t('Klick auf die Karte setzt die Mitte. Rosa Punkt ziehen = Grösse/Massstab. Gipfel per Häkchen an- oder abwählen.'));
   }
 }
 const hint = t => $('#hint').textContent = t;
@@ -243,7 +282,7 @@ function draw() {
       const act = i === p.active;
       L.circle([c.lat, c.lon], { radius: c.radius_m, color: act ? '#d0d' : '#888', weight: act ? 3 : 2, fill: false }).addTo(layer)
         .on('click', () => { p.active = i; renderExtra(); draw(); });
-      L.tooltip({ permanent: true, direction: 'top', className: '' }).setLatLng([c.lat + c.radius_m / M_LAT, c.lon]).setContent(c.name || `Berg ${i + 1}`).addTo(layer);
+      L.tooltip({ permanent: true, direction: 'top', className: '' }).setLatLng([c.lat + c.radius_m / M_LAT, c.lon]).setContent(c.name || t('Berg {n}', { n: i + 1 })).addTo(layer);
       if (!act) return;
       const m = L.marker([c.lat, c.lon], { draggable: true, icon: dot('centre') }).addTo(layer);
       m.on('dragend', e => { const ll = e.target.getLatLng(); c.lat = ll.lat; c.lon = ll.lng; save(); draw(); });
@@ -259,7 +298,7 @@ function draw() {
   m.on('dragend', e => { const ll = e.target.getLatLng(); moveCentre(ll); });
   const v0 = outlineMM(p)[0], k = p.scale_den / 1000;
   const h = L.marker(toLL(c, v0[0] * k, v0[1] * k), { draggable: true, icon: dot('handle') }).addTo(layer);
-  h.bindTooltip('Ziehen: Massstab ändern');
+  h.bindTooltip(t('Ziehen: Massstab ändern'));
   h.on('dragend', e => {
     const ll = e.target.getLatLng(); const [x, y] = toM(c, ll.lat, ll.lng);
     p.scale_den = Math.round(Math.hypot(x, y) / Math.hypot(...v0) * 1000 / 50) * 50; save(); renderFields(); draw();
@@ -267,7 +306,7 @@ function draw() {
   if (mode === 'kerze') {
     p.candles.forEach((cd, i) => {
       L.circle([cd.lat, cd.lon], { radius: cd.d / 2 * k, color: '#0bd', weight: 3, fillOpacity: .15, interactive: false }).addTo(layer);
-      const cm = L.marker([cd.lat, cd.lon], { draggable: true, icon: dot('cmark', 12) }).addTo(layer).bindTooltip(`Kerze ${i + 1}`);
+      const cm = L.marker([cd.lat, cd.lon], { draggable: true, icon: dot('cmark', 12) }).addTo(layer).bindTooltip(t('Kerze {n}', { n: i + 1 }));
       cm.on('dragend', e => { const ll = e.target.getLatLng(); cd.lat = ll.lat; cd.lon = ll.lng; save(); draw(); });
     });
   }
@@ -304,14 +343,14 @@ function markInside() {
 }
 
 async function peaksIn(w, s, e, n) {
-  const r = await fetch('/api/peaks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w, s, e, n }) });
+  const r = await fetch('/api/peaks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ w, s, e, n, lang: LANG }) });
   const j = await r.json(); if (j.error) throw new Error(j.error); return j.peaks;
 }
 
 async function loadPeaks() {
   const p = S.linien, ll = shapeLL(p, { lat: p.lat, lon: p.lon });
   const lats = ll.map(a => a[0]), lons = ll.map(a => a[1]);
-  status('Gipfel laden … (beim ersten Mal in einer Gegend bis zu 1–2 Minuten)');
+  status(t('Gipfel laden … (beim ersten Mal in einer Gegend bis zu 1–2 Minuten)'));
   try {
     const old = new Map(p.peakList.map(k => [k.id, k.on]));
     p.peakList = (await peaksIn(Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)))
@@ -321,7 +360,7 @@ async function loadPeaks() {
     // preselect only the 8 highest so the map stays readable
     const top = p.peakList.filter(k => k.inside).sort((a, b) => (b.ele || 0) - (a.ele || 0)).slice(0, 8).map(k => k.id);
     p.peakList.forEach(k => { if (!old.has(k.id)) k.on = top.includes(k.id); });
-    status(`${n} Gipfel gefunden (die 8 höchsten sind ausgewählt).`);
+    status(t('{n} Gipfel gefunden (die 8 höchsten sind ausgewählt).', { n }));
     save(); renderExtra(); draw();
   } catch (e) { status(e.message, true); }
 }
@@ -334,8 +373,8 @@ async function addCube(ll) {
     const pk = (await peaksIn(c.lon - d * 1.5, c.lat - d, c.lon + d * 1.5, c.lat + d)).filter(k => k.ele != null)
       .filter(k => Math.hypot(...toM(c, k.lat, k.lon)) < 1500).sort((a, b) => b.ele - a.ele)[0];
     if (pk) { c.name = pk.name; c.lat = pk.lat; c.lon = pk.lon; save(); renderExtra(); draw(); }
-    else c.name = `Berg ${p.cubes.length}`;
-  } catch (e) { c.name = `Berg ${p.cubes.length}`; renderExtra(); }
+    else c.name = t('Berg {n}', { n: p.cubes.length });
+  } catch (e) { c.name = t('Berg {n}', { n: p.cubes.length }); renderExtra(); }
 }
 
 // ---------------------------------------------------------------- jobs
@@ -354,7 +393,7 @@ async function runJob(url, body) {
 }
 
 function payload() {
-  const p = { ...S[mode], source: $('#source').value };
+  const p = { ...S[mode], source: $('#source').value, lang: LANG };
   if (mode === 'linien') { p.peaks = p.peakList.filter(k => k.on && k.inside); delete p.peakList; }
   return p;
 }
@@ -365,36 +404,55 @@ async function autoPlace() {
   $('#go').disabled = true;
   try {
     const j = await runJob('/api/auto', payload());
-    p.candles = j.result; save(); renderExtra(); draw(); status('Kerzen platziert.');
+    p.candles = j.result; save(); renderExtra(); draw(); status(t('Kerzen platziert.'));
   } catch (e) { status(e.message, true); }
   $('#go').disabled = false;
 }
 
 $('#go').onclick = async () => {
-  if (mode === 'eis' && !S.eis.cubes.length) return status('Bitte zuerst mindestens einen Berg hinzufügen.', true);
+  if (mode === 'eis' && !S.eis.cubes.length) return status(t('Bitte zuerst mindestens einen Berg hinzufügen.'), true);
   if (mode === 'linien' && !S.linien.peakList.length && S.linien.show_peaks) await loadPeaks();
-  $('#go').disabled = true; status('Start …');
+  $('#go').disabled = true; status(t('Start …'));
   const t0 = Date.now();
   try {
     const j = await runJob('/api/generate/' + mode, payload());
     showResult(j.folder, j.result);
-    status(`Fertig in ${Math.round((Date.now() - t0) / 1000)} s.`);
-  } catch (e) { status('Fehler: ' + e.message, true); }
+    status(t('Fertig in {s} s.', { s: Math.round((Date.now() - t0) / 1000) }));
+  } catch (e) { status(t('Fehler: {m}', { m: e.message }), true); }
   $('#go').disabled = false;
 };
 
 let lastFolder = null;
+// labels of the result values (keys as in einstellungen.json); material values get their own box
+const INFO = {
+  Massstab: 'Massstab', Ueberhoehung: 'Überhöhung', Hoehe_mm: 'Höhe (mm)', Formhoehe_mm: 'Formhöhe (mm)', Gelaende_m: 'Gelände (m)',
+  Kerzen: 'Kerzen', Becher_tiefe_mm: 'Bechertiefe (mm)', Wand_unten_mm: 'Wand unten (mm)', Eis_cm3: 'Eis (cm³)',
+  Rahmen_mm: 'Rahmen (mm)', Verankerungen: 'Verankerungen', Stifte: 'Stifte', Groesse_mm: 'Grösse (mm)', Linien: 'Linien', Gipfel: 'Gipfel',
+};
+const INFO_HIDE = ['Wuerfel', 'Material', 'Volumen_cm3', 'Gewicht_Beton_kg', 'Silikon_cm3'];
+
+function materialHTML(m) {
+  if (!m) return '';
+  const w = g => g >= 1000 ? nf(g / 1000, 2) + ' kg' : nf(g) + ' g';
+  const sil = m.Art === 'Silikon';
+  return `<div class="material"><b>${sil ? t('Benötigtes Silikon') : t('Benötigter Beton / Zement')}</b>
+    <div>${t('{v} cm³ ≈ {w}', { v: nf(m.cm3), w: w(m.g) })}</div>
+    <div><b>${t('mit 10 % Reserve: {v} cm³ ≈ {w}', { v: nf(m.Reserve_cm3), w: w(m.Reserve_g) })}</b></div>
+    <div class="hint">${sil ? t('Gewicht bei {d} g/cm³. Bei Mischverhältnis 1:1 je {h} Komponente A und B, sonst laut Hersteller.', { d: nf(m.Dichte, 1), h: w(m.Reserve_g / 2) })
+      : t('Gewicht bei {d} g/cm³, angemischt.', { d: nf(m.Dichte, 1) })}</div></div>`;
+}
 function showResult(folder, r) {
   lastFolder = folder;
   $('#result').hidden = false;
   $('#rimg').src = `/ausgabe/${folder}/${r.preview}?t=${Date.now()}`;
-  const info = { ...r.info }; delete info.Wuerfel;
-  $('#rinfo').textContent = `ausgabe/${folder} · ` + Object.entries(info).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`).join(' · ');
-  $('#rfiles').innerHTML = '<b>Dateien</b>' + Object.entries(r.files).map(([k, f]) => `<a href="/ausgabe/${folder}/${f}" download>${k}</a>`).join('')
-    + (r.info.Wuerfel ? '<br><b>Würfel</b>' + r.info.Wuerfel.map(w => `<div class="hint">${w.name}: ${w.Massstab}, ${w.Ueberhoehung}×</div>`).join('') : '');
+  const info = Object.entries(r.info).filter(([k]) => !INFO_HIDE.includes(k));
+  $('#rinfo').textContent = `ausgabe/${folder} · ` + info.map(([k, v]) => `${t(INFO[k] || k.replace(/_/g, ' '))}: ${v}`).join(' · ');
+  $('#rfiles').innerHTML = materialHTML(r.info.Material)
+    + `<b>${t('Dateien')}</b>` + Object.entries(r.files).map(([k, f]) => `<a href="/ausgabe/${folder}/${f}" download>${k}</a>`).join('')
+    + (r.info.Wuerfel ? `<br><b>${t('Würfel')}</b>` + r.info.Wuerfel.map(w => `<div class="hint">${w.name}: ${w.Massstab}, ${w.Ueberhoehung}×</div>`).join('') : '');
   setTimeout(() => map.invalidateSize(), 50);
 }
-$('#ropen').onclick = () => fetch('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder: lastFolder }) });
+$('#ropen').onclick = () => fetch('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder: lastFolder, lang: LANG }) });
 $('#rclose').onclick = () => { $('#result').hidden = true; setTimeout(() => map.invalidateSize(), 50); };
 
 // ---------------------------------------------------------------- search, tabs, storage
@@ -402,7 +460,7 @@ $('#search').onsubmit = async e => {
   e.preventDefault();
   const q = $('#q').value.trim(); if (!q) return;
   const r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q))).json();
-  if (!r.length) return status('Nichts gefunden.', true);
+  if (!r.length) return status(t('Nichts gefunden.'), true);
   const ll = L.latLng(+r[0].lat, +r[0].lon);
   map.setView(ll, 13);
   if (mode !== 'eis') moveCentre(ll);
@@ -418,6 +476,12 @@ function save() { localStorage.setItem(STORE, JSON.stringify({ ...S, source: $('
 (async function init() {
   D = await (await fetch('/api/defaults')).json();
   for (const [k, v] of Object.entries(D.sources)) $('#source').add(new Option(v, k));
+  const langs = await (await fetch('/api/langs')).json();
+  for (const [k, v] of Object.entries(langs)) $('#lang').add(new Option(v, k));
+  const want = localStorage.getItem(LANG_STORE) || (navigator.language.startsWith('de') ? 'de' : 'en');
+  $('#lang').value = langs[want] ? want : 'de';
+  $('#lang').onchange = () => setLang($('#lang').value);
+  await setLang($('#lang').value);
   const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
   S = {
     kerze: { ...D.kerze, ...(saved.kerze || {}) },

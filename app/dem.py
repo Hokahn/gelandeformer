@@ -5,6 +5,7 @@ Z[i, j] is the elevation at x = -half_w + j*res, y = half_h - i*res (metres).
 """
 import os, sys, math, io, concurrent.futures as cf
 import numpy as np, requests
+from i18n import tr
 import rasterio
 from rasterio.crs import CRS
 from rasterio.warp import reproject, Resampling, transform_bounds
@@ -81,8 +82,8 @@ def _swisstopo(bbox_ll, dst, dst_t, dst_crs, res, log):
     if not best:
         return
     if len(best) > 900:
-        raise ValueError(f'Ausschnitt zu gross für swisstopo ({len(best)} Kacheln). Bitte Copernicus wählen.')
-    log(f'swisstopo: {len(best)} Kacheln laden …')
+        raise ValueError(tr('Ausschnitt zu gross für swisstopo ({n} Kacheln). Bitte Copernicus wählen.', n=len(best)))
+    log(tr('swisstopo: {n} Kacheln laden …', n=len(best)))
     d = os.path.join(CACHE, 'swisstopo'); os.makedirs(d, exist_ok=True)
     jobs = [(h, os.path.join(d, os.path.basename(h))) for _, h in best.values()]
     with cf.ThreadPoolExecutor(12) as ex:
@@ -111,7 +112,7 @@ def _swisstopo(bbox_ll, dst, dst_t, dst_crs, res, log):
 def _copernicus(bbox_ll, dst, dst_t, dst_crs, res, log):
     w, s, e, n = bbox_ll
     tiles = [(la, lo) for la in range(math.floor(s), math.floor(n) + 1) for lo in range(math.floor(w), math.floor(e) + 1)]
-    log(f'Copernicus: {len(tiles)} Kachel(n) lesen …')
+    log(tr('Copernicus: {n} Kachel(n) lesen …', n=len(tiles)))
     for la, lo in tiles:
         name = f"Copernicus_DSM_COG_10_{'N' if la >= 0 else 'S'}{abs(la):02d}_00_{'E' if lo >= 0 else 'W'}{abs(lo):03d}_00_DEM"
         url = f'/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/{name}/{name}.tif'
@@ -146,7 +147,7 @@ def _terrarium(bbox_ll, dst, dst_t, dst_crs, res, log):
         if (x1 - x0 + 1) * (y1 - y0 + 1) <= 400 or z <= 1:
             break
         z -= 1
-    log(f'Terrain Tiles: Zoom {z}, {(x1 - x0 + 1) * (y1 - y0 + 1)} Kacheln …')
+    log(tr('Terrain Tiles: Zoom {z}, {n} Kacheln …', z=z, n=(x1 - x0 + 1) * (y1 - y0 + 1)))
     d = os.path.join(CACHE, 'terrarium'); os.makedirs(d, exist_ok=True)
     jobs = [(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)]
 
@@ -187,7 +188,7 @@ def get_dem(lon, lat, half_w, half_h, res, source='auto', log=print):
         fn(bbox, part, t, crs, res, log)
         Z[missing] = part[missing]
     if np.isnan(Z).all():
-        raise ValueError('Für diesen Ausschnitt wurden keine Höhendaten gefunden.')
+        raise ValueError(tr('Für diesen Ausschnitt wurden keine Höhendaten gefunden.'))
     if np.isnan(Z).any():  # fill gaps (sea, borders) with the nearest value
         idx = ndimage.distance_transform_edt(np.isnan(Z), return_distances=False, return_indices=True)
         Z = Z[tuple(idx)]

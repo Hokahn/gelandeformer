@@ -1,6 +1,7 @@
 """Named peaks from Wikidata (fallback: OpenStreetMap Overpass), cached on disk per 0.25° cell."""
 import os, json, math, threading
 import requests
+from i18n import tr
 
 URLS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
         'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
@@ -68,14 +69,14 @@ def _overpass(w, s, e, n, errs):
                          lon=el['lon'], lat=el['lat']) for el in r.json().get('elements', [])]
         except Exception as ex:  # try the next mirror
             errs.append(f'{url.split("/")[2]}: {ex.__class__.__name__}')
-    raise RuntimeError('Gipfel konnten nicht geladen werden (' + '; '.join(errs) + ')')
+    raise RuntimeError(tr('Gipfel konnten nicht geladen werden ({e})', e='; '.join(errs)))
 
 
 def fetch_peaks(w, s, e, n):
     cells = [(i, j) for i in range(math.floor(w / CELL), math.floor(e / CELL) + 1)
              for j in range(math.floor(s / CELL), math.floor(n / CELL) + 1)]
     if len(cells) > 64:
-        raise ValueError('Ausschnitt zu gross für die Gipfelsuche.')
+        raise ValueError(tr('Ausschnitt zu gross für die Gipfelsuche.'))
     with _lock:
         missing = [c for c in cells if not os.path.exists(os.path.join(CACHE, f'{c[0]}_{c[1]}.json'))]
         if missing:  # one query for the bounding box of all missing cells

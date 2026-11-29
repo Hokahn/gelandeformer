@@ -6,11 +6,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import candle, icetray, contours
 from dem import SOURCES, ROOT
 from peaks import fetch_peaks
+from i18n import tr, set_lang, languages, table
 
 OUT = os.path.join(ROOT, 'ausgabe')
 os.makedirs(OUT, exist_ok=True)
 HERE = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))  # bundled files inside the .exe
 app = Flask(__name__, static_folder=os.path.join(HERE, 'static'), static_url_path='/static')
+app.json.sort_keys = False  # keep result values in the order the generators give them
 JOBS = {}
 MODES = {'kerze': candle.generate, 'eis': icetray.generate, 'linien': contours.generate}
 
@@ -25,9 +27,20 @@ def defaults():
     return jsonify(sources=SOURCES, kerze=candle.DEFAULTS, eis=icetray.DEFAULTS, linien=contours.DEFAULTS)
 
 
+@app.get('/api/langs')
+def langs():
+    return jsonify(languages())
+
+
+@app.get('/api/lang/<code>')
+def lang(code):
+    return jsonify(table(code))
+
+
 @app.post('/api/peaks')
 def peaks():
     b = request.json
+    set_lang(b.get('lang', 'de'))
     try:
         return jsonify(peaks=fetch_peaks(b['w'], b['s'], b['e'], b['n']))
     except Exception as ex:
@@ -35,6 +48,8 @@ def peaks():
 
 
 def _run(job, fn, *args):
+    set_lang(args[0].get('lang', 'de') if args and isinstance(args[0], dict) else 'de')
+
     def log(msg):
         job['log'].append(str(msg))
     try:
@@ -70,7 +85,7 @@ def generate(mode):
 def job(jid):
     j = JOBS.get(jid)
     if not j:
-        return jsonify(error='unbekannter Auftrag'), 404
+        return jsonify(error=tr('unbekannter Auftrag')), 404
     return jsonify({k: v for k, v in j.items() if k != 'started'})
 
 
@@ -81,9 +96,10 @@ def files(p):
 
 @app.post('/api/open')
 def open_folder():
+    set_lang(request.json.get('lang', 'de'))
     folder = os.path.realpath(os.path.join(OUT, request.json.get('folder', '')))
     if not folder.startswith(os.path.realpath(OUT)) or not os.path.isdir(folder):
-        return jsonify(error='Ordner nicht gefunden'), 404
+        return jsonify(error=tr('Ordner nicht gefunden')), 404
     if sys.platform == 'win32':
         os.startfile(folder)
     else:

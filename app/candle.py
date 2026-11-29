@@ -161,13 +161,15 @@ def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
         material=info['Material'],
         steps=[tr('Die Form ({f}) drucken: PETG oder PLA, mit der Öffnung nach oben, ohne Stützen. 3–4 Wände und 15–20 % Füllung '
                   'reichen; eine Schichthöhe von 0,12–0,16 mm zeigt das Gelände feiner.', f=fn_mold),
-               tr('Die Form innen dünn mit Trennmittel einreiben, zum Beispiel Trennspray, Vaseline oder Speiseöl. '
-                  'Überschuss abwischen, sonst gibt es Flecken.'),
+               tr('Feine Fäden vom Druck (vor allem bei TPU) kurz mit einem Sturmfeuerzeug abflammen, sonst zeichnen sie sich im '
+                  'Giessling ab. Nur kurz darüberfahren, damit die Form nicht schmilzt.'),
+               tr('Die Form innen dünn mit Trennmittel einreiben, zum Beispiel Formentrennmittel (bewährt: Glorex), Trennspray oder '
+                  'Vaseline. Überschuss abwischen, sonst gibt es Flecken.'),
                tr('Beton oder Giesszement nach Packungsangabe anrühren, etwa {g} mit Reserve. Zuerst das Wasser, dann das '
                   'Pulver, und klumpenfrei rühren. Die Masse soll etwa so flüssig wie Joghurt sein.',
                   g=weight(w)),
-               tr('Die Form auf eine ebene Unterlage stellen und langsam bis zum Rand füllen. Ein bis zwei Minuten seitlich an die '
-                  'Form klopfen, damit Luftblasen aufsteigen.'),
+               tr('Die Form auf eine ebene Unterlage stellen und langsam bis zum Rand füllen. Dann ein bis zwei Minuten ein '
+                  'Massagegerät seitlich an die Form halten (oder kräftig an die Form klopfen), damit die Luftblasen aufsteigen.'),
                tr('Abgedeckt mindestens 24 Stunden aushärten lassen, oder so lange, wie es auf der Packung steht.'),
                tr('Entformen: Die Wände der Form leicht nach aussen biegen und den Giessling herausdrücken. Die Entformschräge '
                   'hilft dabei.'),
@@ -177,6 +179,8 @@ def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
               tr('Eine Form aus TPU (95A) lässt sich zum Entformen biegen und vom Beton abziehen. Mit 3–4 Wänden drucken, damit sie '
                  'beim Füllen nicht ausbeult, und langsam drucken (etwa 20–30 mm/s).'),
               tr('Für feine Details eignet sich eine feinkörnige Giessmasse (zum Beispiel Raysin oder Kreativbeton) besser als Baubeton.'),
+              tr('Bewährt beim ersten Guss: Form aus TPU 95A, Glorex Formentrennmittel, Raysin 200, Fäden mit dem Sturmfeuerzeug '
+                 'abgeflammt und die Blasen mit einem Massagegerät herausvibriert.'),
               tr('Brennende Kerzen nie unbeaufsichtigt lassen und den Halter auf eine hitzefeste Unterlage stellen.')])
     return fn
 

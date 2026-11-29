@@ -16,6 +16,21 @@
 - **Equal summits:** every cube or praline ends at the same height; flatter mountains get a higher base, too-high terrain keeps its summit and loses its valleys
 - **Download:** `Gelaendeformer.exe` under *Releases* (Windows, no installation). Your settings can be saved and loaded again.
 
+### First real cast: Eiger, Mönch and Jungfrau
+
+| | | |
+|---|---|---|
+| ![The printed TPU mold with the terrain upside down and the tealight post](docs/cast_1_mold.jpg) | ![The mold filled with Raysin 200](docs/cast_2_poured.jpg) | ![The finished candle holder with a burning tealight](docs/cast_3_candle.jpg) |
+| The mold, printed in TPU 95A | Filled with Raysin 200 | The finished candle holder |
+
+What was used:
+
+- **Raysin 200** as casting compound
+- **Glorex mold release agent** (Formentrennmittel) on the inside of the mold
+- **TPU 95A** for the printed mold: it bends, so the cast comes out easily
+- A **storm lighter** to quickly burn off the fine TPU strings before casting
+- A **massage gun** held against the mold to vibrate the air bubbles out of the fresh casting
+
 ---
 
 *Ausführliche Beschreibung auf Deutsch:*
@@ -51,6 +66,8 @@ Gipfelnamen kommen von Wikidata, als Ersatz von OpenStreetMap.
 ## Modi
 
 **Kerzenhalter** – einteilige Form für Beton/Zement, Gelände kopfüber am Formboden. Form (Kreis, N-Eck, Rechteck), Grösse, Massstab, Überhöhung (fix oder automatisch aus der Gesamthöhe), beliebig viele Kerzen frei platzierbar oder automatisch an flache, tiefe Stellen. Alle Kanten (Rand, Lochrand, Lochboden, Ecken) sind gerundet. Ausgabe: `Form.stl`, Vorschau des Giesslings als STL und Bild. Im Ergebnis steht, wie viel Beton bzw. Zement du brauchst (Volumen und Gewicht, auch mit 10 % Reserve).
+
+Bewährt beim ersten Guss (Fotos oben): Form aus **TPU 95A** gedruckt, feine TPU-Fäden vor dem Giessen kurz mit einem **Sturmfeuerzeug** abgeflammt, innen **Glorex Formentrennmittel**, gegossen mit **Raysin 200**, und die Luftblasen mit einem an die Form gehaltenen **Massagegerät** herausvibriert.
 
 **Eiswürfelform** – Silikonform mit frei wählbarem Raster (Spalten × Reihen). Berge mit „+ Berg“ hinzufügen (springt auf den nächsten Gipfel), Massstab pro Berg mit dem rosa Punkt oder als Zahl. Überhöhung automatisch (passend zur Würfelhöhe) oder fix. Alle Gipfel enden auf der gleichen Höhe: Zuerst gilt die Gesamthöhe, dann der Mindest-Sockel, dann die Überhöhung (automatisch zwischen „min.“ und „max.“, oder fix). Bleibt ein flacher Berg darunter, wird sein Sockel hochgezogen. Ist das Gelände für die Höhe zu hoch, werden die tiefsten Teile flach auf den Sockel gelegt, damit der Gipfel markant bleibt. Neben dem Massstab jedes Bergs legst du fest, wie oft er in der Form vorkommt. Ausgabe: Aussenform, PETG-Rahmen und Kern (Deckel) als STL, dazu Silikon-Vorschau und Bild. Im Ergebnis steht, wie viel Silikon du brauchst (Volumen und Gewicht, auch mit 10 % Reserve und je Komponente bei 1:1).
 

@@ -1,6 +1,6 @@
 # Geländeformer
 
-Gelände von überall auf der Welt als Giessform, Eiswürfelform oder Höhenlinien-SVG.
+Gelände von überall auf der Welt als Giessform, Eiswürfelform, Schokoladenform oder Höhenlinien-SVG.
 
 ## Starten
 
@@ -38,6 +38,8 @@ Gipfelnamen kommen von Wikidata, als Ersatz von OpenStreetMap.
 - Silikon haftet nicht an PETG. Der Rahmen hält deshalb über viele Löcher, die oben und unten angesenkt sind: Das Silikon fliesst hinein und bildet Nieten mit Köpfen auf beiden Seiten. Die Löcher sitzen über die ganze Fläche im Silikon verteilt, auch rundum am Rand und in den Ecken.
 - Der Deckel ist 7 mm dick. Zum Entformen gibt es an jeder Seite zwei Hebelschlitze für einen flachen Schraubenzieher, je einen zwischen Deckel und Rahmen und zwischen Aussenform und Rahmen. Reihum ein wenig hebeln statt an einer Ecke.
 - Einstellbar unter „Form-Details“: Silikonrand aussen, Eckenradius der Silikonplatte, Durchmesser der Metallstifte und die Gravur im Rahmen.
+
+**Schokolade** – Silikonform für Pralinen mit kleinen Bergen, ohne Rahmen im Silikon. Mulden rund oder als N-Eck, Raster frei wählbar (Spalten × Reihen). Gedruckt werden nur Aussenform und Kern; Metallstifte, Hebelschlitze, gleiche Gipfelhöhe und Silikonmenge wie bei der Eiswürfelform. Im Ergebnis steht auch, wie viel Schokolade eine Füllung braucht.
 
 **Höhenlinien** – SVG in Millimetern für LightBurn, Layer nach Farbe: Linien schwarz, Hauptlinien blau, Beschriftung magenta, Gipfel rot, Umriss grün. Offen (Linien) oder geschlossen (jede Linie als Kontur mit wählbarer Breite). Abstand in Meter oder Fuss, Hauptlinien, Beschriftung in Meter/Fuss/keine, Gipfel mit oder ohne Höhe, Gipfel in der Tabelle an- und abwählen. Zusätzlich eine 16-bit-Höhenkarte als PNG.
 

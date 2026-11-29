@@ -14,7 +14,7 @@ HERE = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))  # b
 app = Flask(__name__, static_folder=os.path.join(HERE, 'static'), static_url_path='/static')
 app.json.sort_keys = False  # keep result values in the order the generators give them
 JOBS = {}
-MODES = {'kerze': candle.generate, 'eis': icetray.generate, 'linien': contours.generate}
+MODES = {'kerze': candle.generate, 'eis': icetray.generate, 'schoko': icetray.generate_choco, 'linien': contours.generate}
 
 
 @app.get('/')
@@ -24,7 +24,7 @@ def index():
 
 @app.get('/api/defaults')
 def defaults():
-    return jsonify(sources=SOURCES, kerze=candle.DEFAULTS, eis=icetray.DEFAULTS, linien=contours.DEFAULTS)
+    return jsonify(sources=SOURCES, kerze=candle.DEFAULTS, eis=icetray.DEFAULTS, schoko=icetray.CHOCO_DEFAULTS, linien=contours.DEFAULTS)
 
 
 @app.get('/api/langs')

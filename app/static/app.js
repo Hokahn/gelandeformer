@@ -81,6 +81,9 @@ function inPoly(pt, poly) {
 }
 
 // ---------------------------------------------------------------- fields
+const CUBES = ['eis', 'schoko'];  // modes with mountains picked on the map
+const isCubes = m => CUBES.includes(m);
+const cavities = p => mode === 'schoko' ? p.cols * p.rows : p.count;
 const SHAPE = { key: 'shape', label: 'Form', type: 'select', options: { circle: 'Kreis', ngon: 'N-Eck', rect: 'Rechteck' } };
 const F = {
   kerze: [
@@ -126,6 +129,31 @@ const F = {
       { key: 'corner', label: 'Eckenradius Silikonplatte', type: 'num', step: 1, unit: 'mm' },
       { key: 'pin_d', label: 'Metallstifte Ø', type: 'num', step: 1, unit: 'mm' },
       { key: 'label', label: 'Gravur im Rahmen', type: 'text' },
+      { key: 'grid', label: 'Auflösung', type: 'num', step: 0.05, unit: 'mm' },
+    ]],
+  ],
+  schoko: [
+    ['Pralinen', [
+      { key: 'shape', label: 'Form', type: 'select', options: { circle: 'rund', ngon: 'N-Eck' } },
+      { key: 'n', label: 'Anzahl Ecken', type: 'num', step: 1, min: 3, show: p => p.shape === 'ngon' },
+      { key: 'cols', label: 'Spalten', type: 'num', step: 1, min: 1 },
+      { key: 'rows', label: 'Reihen', type: 'num', step: 1, min: 1 },
+      { key: 'cube_d', label: p => p.shape === 'ngon' ? 'Durchmesser (Ecke zu Ecke)' : 'Durchmesser', type: 'num', unit: 'mm' },
+      { key: 'cube_h', label: 'Gesamthöhe', type: 'num', unit: 'mm' },
+      { key: 'base', label: 'Sockel unter tiefstem Punkt', type: 'num', unit: 'mm' },
+      { key: 'exag_mode', label: 'Überhöhung', type: 'select', options: { auto: 'automatisch', fixed: 'fix' } },
+      { key: 'exag', label: 'Überhöhungsfaktor', type: 'num', step: 0.05, unit: '×', disabled: p => p.exag_mode === 'auto' },
+      { key: 'max_auto_exag', label: 'max. automatisch', type: 'num', step: 0.1, unit: '×', disabled: p => p.exag_mode !== 'auto' },
+    ]],
+    ['Form-Details', [
+      { key: 'fillet', label: 'Rundungen', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'draft', label: 'Entformschräge', type: 'num', step: 0.5, unit: '°' },
+      { key: 'wall', label: 'Silikonwand', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'floor', label: 'Silikonboden', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'gap', label: 'Abstand zwischen Würfeln', type: 'num', unit: 'mm' },
+      { key: 'rim', label: 'Silikonrand aussen', type: 'num', step: 1, unit: 'mm' },
+      { key: 'corner', label: 'Eckenradius Silikonplatte', type: 'num', step: 1, unit: 'mm' },
+      { key: 'pin_d', label: 'Metallstifte Ø', type: 'num', step: 1, unit: 'mm' },
       { key: 'grid', label: 'Auflösung', type: 'num', step: 0.05, unit: 'mm' },
     ]],
   ],
@@ -184,7 +212,7 @@ function renderFields() {
       el.onchange = () => {
         let v = f.type === 'check' ? el.checked : el.value;
         if (f.type === 'num') v = parseFloat(v);
-        if (f.key === 'count') v = parseInt(v);
+        if (['count', 'cols', 'rows', 'n'].includes(f.key)) v = Math.max(f.min ?? 1, parseInt(v) || 1);
         p[f.key] = v; save(); renderFields(); draw();
       };
       row.appendChild(el);
@@ -222,8 +250,8 @@ function renderExtra() {
     $('#addm').onclick = () => add(60.5, 22);
     $('#autoc').onclick = autoPlace;
     hint(t('Klick auf die Karte setzt die Mitte. Rosa Punkt am Rand ziehen = Grösse/Massstab. Kerzen (blau) frei verschieben.'));
-  } else if (mode === 'eis') {
-    box.innerHTML = `<h3>${t('Berge ({n} ausgewählt, {c} Würfel)', { n: p.cubes.length, c: p.count })}</h3>`;
+  } else if (isCubes(mode)) {
+    box.innerHTML = `<h3>${t(mode === 'schoko' ? 'Berge ({n} ausgewählt, {c} Mulden)' : 'Berge ({n} ausgewählt, {c} Würfel)', { n: p.cubes.length, c: cavities(p) })}</h3>`;
     p.cubes.forEach((c, i) => {
       const it = document.createElement('div'); it.className = 'item' + (i === p.active ? ' active' : '');
       const den = 2 * c.radius_m * 1000 / p.cube_d;
@@ -240,7 +268,9 @@ function renderExtra() {
     b.innerHTML = `<button id="addb">${t('+ Berg in Kartenmitte')}</button>`;
     box.appendChild(b);
     $('#addb').onclick = () => addCube(map.getCenter());
-    hint(t('„+ Berg“ fügt den Gipfel nahe der Kartenmitte hinzu. Klick auf die Karte verschiebt den aktiven Berg. Rosa Punkt ziehen = Massstab. Weniger Berge als Würfel werden wiederholt.'));
+    hint(mode === 'schoko'
+      ? t('„+ Berg“ fügt den Gipfel nahe der Kartenmitte hinzu. Klick auf die Karte verschiebt den aktiven Berg. Rosa Punkt ziehen = Massstab. Weniger Berge als Mulden werden wiederholt.')
+      : t('„+ Berg“ fügt den Gipfel nahe der Kartenmitte hinzu. Klick auf die Karte verschiebt den aktiven Berg. Rosa Punkt ziehen = Massstab. Weniger Berge als Würfel werden wiederholt.'));
   } else {
     box.innerHTML = `<h3>${t('Gipfel im Ausschnitt')}</h3>`;
     const b = document.createElement('div'); b.className = 'btns';
@@ -277,10 +307,12 @@ function shapeLL(p, c) {
 function draw() {
   layer.clearLayers();
   const p = S[mode];
-  if (mode === 'eis') {
+  if (isCubes(mode)) {
     p.cubes.forEach((c, i) => {
-      const act = i === p.active;
-      L.circle([c.lat, c.lon], { radius: c.radius_m, color: act ? '#d0d' : '#888', weight: act ? 3 : 2, fill: false }).addTo(layer)
+      const act = i === p.active, style = { color: act ? '#d0d' : '#888', weight: act ? 3 : 2, fill: false };
+      const n = mode === 'schoko' && p.shape === 'ngon' ? Math.max(3, p.n | 0) : 0;  // n-gon with a corner to the east, as in the mold
+      (n ? L.polygon([...Array(n)].map((_, k) => toLL(c, c.radius_m * Math.cos(2 * Math.PI * k / n), c.radius_m * Math.sin(2 * Math.PI * k / n))), style)
+         : L.circle([c.lat, c.lon], { radius: c.radius_m, ...style })).addTo(layer)
         .on('click', () => { p.active = i; renderExtra(); draw(); });
       L.tooltip({ permanent: true, direction: 'top', className: '' }).setLatLng([c.lat + c.radius_m / M_LAT, c.lon]).setContent(c.name || t('Berg {n}', { n: i + 1 })).addTo(layer);
       if (!act) return;
@@ -328,8 +360,8 @@ function moveCentre(ll) {
 }
 
 map.on('click', e => {
-  if (mode === 'eis') {
-    const p = S.eis;
+  if (isCubes(mode)) {
+    const p = S[mode];
     if (!p.cubes.length) return addCube(e.latlng);
     const c = p.cubes[p.active]; c.lat = e.latlng.lat; c.lon = e.latlng.lng; save(); draw();
   } else moveCentre(e.latlng);
@@ -366,7 +398,7 @@ async function loadPeaks() {
 }
 
 async function addCube(ll) {
-  const p = S.eis, c = { name: '', lat: ll.lat, lon: ll.lng, radius_m: 1200 };
+  const p = S[mode], c = { name: '', lat: ll.lat, lon: ll.lng, radius_m: mode === 'schoko' ? 700 : 1200 };
   p.cubes.push(c); p.active = p.cubes.length - 1; save(); renderExtra(); draw();
   try {  // snap to the highest named peak within ~1.5 km
     const d = 0.015;
@@ -410,7 +442,7 @@ async function autoPlace() {
 }
 
 $('#go').onclick = async () => {
-  if (mode === 'eis' && !S.eis.cubes.length) return status(t('Bitte zuerst mindestens einen Berg hinzufügen.'), true);
+  if (isCubes(mode) && !S[mode].cubes.length) return status(t('Bitte zuerst mindestens einen Berg hinzufügen.'), true);
   if (mode === 'linien' && !S.linien.peakList.length && S.linien.show_peaks) await loadPeaks();
   $('#go').disabled = true; status(t('Start …'));
   const t0 = Date.now();
@@ -427,7 +459,7 @@ let lastFolder = null;
 const INFO = {
   Massstab: 'Massstab', Ueberhoehung: 'Überhöhung', Hoehe_mm: 'Höhe (mm)', Formhoehe_mm: 'Formhöhe (mm)', Gelaende_m: 'Gelände (m)',
   Kerzen: 'Kerzen', Becher_tiefe_mm: 'Bechertiefe (mm)', Wand_unten_mm: 'Wand unten (mm)', Eis_cm3: 'Eis (cm³)',
-  Rahmen_mm: 'Rahmen (mm)', Verankerungen: 'Verankerungen', Stifte: 'Stifte', Groesse_mm: 'Grösse (mm)', Linien: 'Linien', Gipfel: 'Gipfel',
+  Rahmen_mm: 'Rahmen (mm)', Verankerungen: 'Verankerungen', Mulden: 'Mulden', Schokolade_g: 'Schokolade (g)', Stifte: 'Stifte', Groesse_mm: 'Grösse (mm)', Linien: 'Linien', Gipfel: 'Gipfel',
 };
 const INFO_HIDE = ['Wuerfel', 'Material', 'Volumen_cm3', 'Gewicht_Beton_kg', 'Silikon_cm3'];
 
@@ -449,7 +481,8 @@ function showResult(folder, r) {
   $('#rinfo').textContent = `ausgabe/${folder} · ` + info.map(([k, v]) => `${t(INFO[k] || k.replace(/_/g, ' '))}: ${v}`).join(' · ');
   $('#rfiles').innerHTML = materialHTML(r.info.Material)
     + `<b>${t('Dateien')}</b>` + Object.entries(r.files).map(([k, f]) => `<a href="/ausgabe/${folder}/${f}" download>${k}</a>`).join('')
-    + (r.info.Wuerfel ? `<br><b>${t('Würfel')}</b>` + r.info.Wuerfel.map(w => `<div class="hint">${w.name}: ${w.Massstab}, ${nf(w.Ueberhoehung, 2)}×, ${t('Sockel {b} mm', { b: nf(w.Sockel_mm, 1) })}</div>`).join('') : '');
+    + (r.info.Wuerfel ? `<br><b>${t('Berge')}</b>` + [...new Set(r.info.Wuerfel.map(w =>  // each mountain once, also when repeated
+        `<div class="hint">${w.name}: ${w.Massstab}, ${nf(w.Ueberhoehung, 2)}×, ${t('Sockel {b} mm', { b: nf(w.Sockel_mm, 1) })}</div>`))].join('') : '');
   setTimeout(() => map.invalidateSize(), 50);
 }
 $('#ropen').onclick = () => fetch('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder: lastFolder, lang: LANG }) });
@@ -463,7 +496,7 @@ $('#search').onsubmit = async e => {
   if (!r.length) return status(t('Nichts gefunden.'), true);
   const ll = L.latLng(+r[0].lat, +r[0].lon);
   map.setView(ll, 13);
-  if (mode !== 'eis') moveCentre(ll);
+  if (!isCubes(mode)) moveCentre(ll);
 };
 
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
@@ -478,17 +511,17 @@ $('#loadcfg').onchange = async () => {
   $('#loadcfg').value = '';
   try {
     const j = JSON.parse(await f.text()), p = j.params || {};
-    const m = j.Modus || (p.cubes ? 'eis' : p.candles ? 'kerze' : p.interval !== undefined ? 'linien' : null);
+    const m = j.Modus || (p.cubes ? (p.kind === 'schoko' ? 'schoko' : 'eis') : p.candles ? 'kerze' : p.interval !== undefined ? 'linien' : null);
     if (!m || !S[m]) throw new Error(t('Diese Datei enthält keine Einstellungen des Geländeformers.'));
     const q = { ...p }; delete q.lang;
     if (q.source && D.sources[q.source]) $('#source').value = q.source;
     delete q.source;
     if (m === 'linien') { q.peakList = (q.peaks || []).map(k => ({ ...k, on: true, inside: true })); delete q.peaks; }
     S[m] = { ...S[m], ...q };
-    if (m === 'eis') S.eis.active = 0;
+    if (isCubes(m)) S[m].active = 0;
     save();
     document.querySelector(`#tabs button[data-mode="${m}"]`).click();
-    const c = m === 'eis' ? S.eis.cubes[0] : S[m];
+    const c = isCubes(m) ? S[m].cubes[0] : S[m];
     if (c) map.setView([c.lat, c.lon], 12);
     status(t('Einstellungen geladen: {f}', { f: f.name }));
   } catch (e) { status(t('Fehler: {m}', { m: e.message }), true); }
@@ -509,6 +542,7 @@ function save() { localStorage.setItem(STORE, JSON.stringify({ ...S, source: $('
   S = {
     kerze: { ...D.kerze, ...(saved.kerze || {}) },
     eis: { ...D.eis, active: 0, ...(saved.eis || {}) },
+    schoko: { ...D.schoko, active: 0, ...(saved.schoko || {}) },
     linien: { ...D.linien, peakList: [], sortKey: 'ele', ...(saved.linien || {}) },
   };
   if (!saved.kerze) S.kerze.candles = [{ d: 40, depth: 15, lat: 46.5791, lon: 7.9662 }];
@@ -517,5 +551,6 @@ function save() { localStorage.setItem(STORE, JSON.stringify({ ...S, source: $('
   mode = saved.mode || 'kerze';
   document.querySelector(`#tabs button[data-mode="${mode}"]`).click();
   const p = S[mode];
-  if (mode !== 'eis') map.setView([p.lat, p.lon], 12);
+  if (!isCubes(mode)) map.setView([p.lat, p.lon], 12);
+  else if (p.cubes.length) map.setView([p.cubes[0].lat, p.cubes[0].lon], 13);
 })();

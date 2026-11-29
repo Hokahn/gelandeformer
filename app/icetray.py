@@ -1,4 +1,5 @@
-"""Mode 2: silicone ice-cube tray with terrain cubes. Prints: outer form, PETG frame, core.
+"""Mode 2 and 4: silicone ice-cube tray (outer form, PETG frame, core) and chocolate mold (outer form, core,
+no frame; round or n-gon cavities in a free grid), both with terrain on top.
 
 Casting coordinates (mm): tray top surface (water level) at z=0, cups open upward.
 The frame sits inside the silicone plate; the outer form and the core are the 3D-printed mold.
@@ -25,6 +26,11 @@ DEFAULTS = dict(
     pin_d=4.0, pin_press=0.1, pin_slip=0.4, pin_depth=10.0,  # steel dowel pins: press fit in the form, loose elsewhere
     label_depth=1.4,
 )
+# chocolate: small pralines, free grid, round or n-gon, no frame in the silicone
+CHOCO_DEFAULTS = dict(DEFAULTS, kind='schoko', frame=False, shape='circle', n=6, cols=4, rows=3, cube_d=30.0, cube_h=14.0,
+                      base=4.0, max_auto_exag=3.0, draft=5.0, fillet=1.0, wall=3.0, floor=3.0, gap=6.0, plate_t=5.0,
+                      rim=6.0, corner=8.0, grid=0.1)
+CHOCOLATE_DENSITY = 1.3  # g/cm³
 SILICONE_DENSITY = 1.1  # g/cm³, typical for platinum mould silicone; check the datasheet
 ANCHOR_R, ANCHOR_CS, ANCHOR_STEP = 2.0, 0.8, 10.0  # anchor holes in the frame: radius, 45° countersink per side, spacing
 
@@ -82,12 +88,27 @@ def anchor_points(pl_hx, pl_hy, pl_rc, fr_hx, centres, r_cut):
     return pts
 
 
+def segments(p):
+    """Number of corners of a cavity: a circle (fine polygon) or a regular n-gon with a corner on the x axis,
+    the same way manifold3d places them in cylinder() and revolve()."""
+    return SEG if p.get('shape', 'circle') == 'circle' else max(3, int(p['n']))
+
+
+def shape_r(X, Y, p):
+    """'Radius' of points for the cavity shape: the shape's own scale, equal to R exactly on its outline."""
+    if p.get('shape', 'circle') == 'circle':
+        return np.hypot(X, Y)
+    n = segments(p)
+    th = (2 * np.arange(n) + 1) * np.pi / n  # edge normals lie between the corners
+    return np.max(X[..., None] * np.cos(th) + Y[..., None] * np.sin(th), axis=-1) / np.cos(np.pi / n)
+
+
 def cube_terrain(c, p, log):
     """Elevation data and vertical scale of one cube (sv: mm of cube per metre of terrain)."""
     R = p['cube_d'] / 2
     scale_den = 2 * c['radius_m'] * 1000 / p['cube_d']
     T = Terrain(c['lon'], c['lat'], scale_den, R + 1.5, R + 1.5, p['grid'], p['source'], log)
-    ins = np.hypot(T.X, T.Y) <= R
+    ins = shape_r(T.X, T.Y, p) <= R
     lo, hi = float(T.elev[ins].min()), float(T.elev[ins].max())
     # order of priority: 1. total height, 2. minimum base, 3. exaggeration (fills the rest, at most the auto limit
     # or the fixed factor), 4. the base is raised afterwards so every summit ends at the total height
@@ -101,7 +122,7 @@ def ice_cube(c, p, tt, top):
     smaller cube, so all summits end at the same height."""
     R = p['cube_d'] / 2; rho = p['fillet']; tan = np.tan(np.radians(p['draft']))
     T, lo, hi, sv, scale_den = tt['T'], tt['lo'], tt['hi'], tt['sv'], tt['scale_den']
-    rr = np.hypot(T.X, T.Y)
+    rr = shape_r(T.X, T.Y, p)
     ins = rr <= R
     base = max(p['base'], top - tt['relief'])
     h = base + (T.elev - lo) * sv
@@ -112,7 +133,7 @@ def ice_cube(c, p, tt, top):
     h2 = np.where(d < 0, h - rho, h2)
     hmax = float(h2[rr <= R - h2 * tan].max())
     hf = heightfield(T.X, T.Y, h2, -1.0)
-    cone = m3.Manifold.cylinder(hmax + 3, R + tan, R - (hmax + 2) * tan, SEG).translate((0, 0, -1))
+    cone = m3.Manifold.cylinder(hmax + 3, R + tan, R - (hmax + 2) * tan, segments(p)).translate((0, 0, -1))
     info = dict(name=c.get('name', ''), Massstab=f'1:{scale_den:.0f}', Ueberhoehung=round(sv / T.s, 2),
                 Hoehe_mm=round(hmax, 1), Sockel_mm=round(base, 1), Gelaende_m=f'{lo:.0f}–{hi:.0f}')
     return hf ^ cone, info, np.where(ins, h2, np.nan)
@@ -138,14 +159,22 @@ def text_cs(txt, size):
 def generate(p, out_dir, log=print):
     p = {**DEFAULTS, **p}
     os.makedirs(out_dir, exist_ok=True)
-    count = int(p['count']); cols, rows = LAYOUT[count]
+    choco = p.get('kind') == 'schoko'
+    if choco:
+        cols, rows = max(1, int(p['cols'])), max(1, int(p['rows']))
+        count = cols * rows
+    else:
+        count = int(p['count']); cols, rows = LAYOUT[count]
+    FRAME = bool(p.get('frame', True))
+    SG = segments(p)
     if not p['cubes']:
         raise ValueError(tr('Bitte mindestens einen Berg auf der Karte auswählen.'))
     sel = [p['cubes'][i % len(p['cubes'])] for i in range(count)]  # fewer selections: repeat them
     R_TOP = p['cube_d'] / 2; TAN = np.tan(np.radians(p['draft'])); R_EDGE = p['fillet']
     WALL, FLOOR, PLATE_T = p['wall'], p['floor'], p['plate_t']
     PITCH = 2 * R_TOP + p['gap']
-    FR_Z0, FR_Z1 = -PLATE_T * 0.68, -PLATE_T * 0.32       # frame inside the plate
+    # frame inside the plate; without a frame the outer form and the core meet in the middle of the plate
+    FR_Z0, FR_Z1 = (-PLATE_T * 0.68, -PLATE_T * 0.32) if FRAME else (-PLATE_T * 0.5, -PLATE_T * 0.5)
     RIM = p['rim']
     PL_HX = (cols - 1) * PITCH / 2 + R_TOP + WALL + RIM
     PL_HY = (rows - 1) * PITCH / 2 + R_TOP + WALL + RIM
@@ -175,7 +204,7 @@ def generate(p, out_dir, log=print):
     CUP_D = max(i['Hoehe_mm'] for i in infos)
     TRAY_D = CUP_D + FLOOR
     cubes_all = m3.Manifold.batch_boolean(cubes, m3.OpType.Add)
-    log(tr('Form, Rahmen und Kern rechnen ...'))
+    log(tr('Form, Rahmen und Kern rechnen ...') if FRAME else tr('Form und Kern rechnen ...'))
 
     # silicone region: plate with rounded top/bottom edges + one drafted foot per cup
     t = np.linspace(0, R_EDGE, 12); o = R_EDGE - np.sqrt(np.maximum(R_EDGE ** 2 - (R_EDGE - t) ** 2, 0))
@@ -194,13 +223,42 @@ def generate(p, out_dir, log=print):
     zz = np.linspace(zp - R_EDGE, zp - 0.03, 16)
     pts += [(rw(z) + R_EDGE - np.sqrt(max(R_EDGE ** 2 - (z - (zp - R_EDGE)) ** 2, 0)), z) for z in zz]
     pts += [(rw(zp) + R_EDGE + 0.3, zp + 0.5), (0, zp + 0.5)]
-    foot = m3.Manifold.revolve(m3.CrossSection([np.array(pts)], m3.FillRule.NonZero), SEG)
+    foot = m3.Manifold.revolve(m3.CrossSection([np.array(pts)], m3.FillRule.NonZero), SG)
     cavity = m3.Manifold.batch_boolean([plate] + [foot.translate((x, y, 0)) for x, y in centres], m3.OpType.Add)
 
     # PETG frame: rounded rectangle with cup openings, pin holes and anchor holes over the whole part that
     # lies in the silicone. Silicone does not stick to PETG; it fills the holes and forms rivets. The holes are
     # countersunk on both sides (hourglass), so the rivet heads lock in both directions.
     R_CUT = R_TOP + 3.0
+    frame, anchors = None, []
+    if FRAME:
+        frame, anchors = _frame(p, centres, pins, R_CUT, R_SLIP, PL_HX, PL_HY, PL_RC, FR_HX, FR_HY, FR_RC, FR_Z0, FR_Z1)
+
+    # core: plate + hanging cubes + rounded cup rims, vents for air, pin sockets
+    core_plate = slab(rrect(FR_HX, FR_HY, FR_RC), 0, CORE_T)
+    skirt = slab(rrect(FR_HX, FR_HY, FR_RC), FR_Z1, 0.01) - cavity
+    zz = np.linspace(-R_EDGE, -0.03, 16)
+    rc = lambda z: R_TOP - (-z) * TAN
+    prof = [(rc(0) - 0.5, -R_EDGE)] + [(rc(z) - 0.05 + R_EDGE - np.sqrt(max(R_EDGE ** 2 - (z + R_EDGE) ** 2, 0)), z) for z in zz] \
+        + [(rc(0) + R_EDGE + 0.3, 0.5), (rc(0) - 0.5, 0.5)]
+    rim = m3.Manifold.revolve(m3.CrossSection([np.array(prof)], m3.FillRule.NonZero), SG)
+    core = m3.Manifold.batch_boolean([core_plate, skirt, cubes_all] + [rim.translate((x, y, 0)) for x, y in centres], m3.OpType.Add)
+    vents = [(x, y, 1.5) for x, y in anchors[:]]
+    for cx, cy in centres:
+        for ang in (45, 135, 225, 315):
+            q = (cx + (R_TOP + WALL - 1) * np.cos(np.radians(ang)), cy + (R_TOP + WALL - 1) * np.sin(np.radians(ang)))
+            if abs(q[0]) < PL_HX - 2 and abs(q[1]) < PL_HY - 2:
+                vents.append((q[0], q[1], 1.5 if FRAME else 1.0))
+    for x, y, r in vents:
+        core = core - m3.Manifold.cylinder(20, r, r, 32).translate((x, y, -5))
+    for x, y in pins:  # through holes for the steel pins, with a lead-in chamfer
+        core = core - m3.Manifold.cylinder(CORE_T - FR_Z1 + 2, R_SLIP, R_SLIP, 48).translate((x, y, FR_Z1 - 1))
+        core = core - m3.Manifold.cylinder(1.0, R_SLIP + 1.0, R_SLIP, 48).translate((x, y, FR_Z1 - 0.01))
+    return _finish(**locals())
+
+
+def _frame(p, centres, pins, R_CUT, R_SLIP, PL_HX, PL_HY, PL_RC, FR_HX, FR_HY, FR_RC, FR_Z0, FR_Z1):
+    """PETG frame of the ice tray, see below."""
     fr_cs = rrect(FR_HX, FR_HY, FR_RC)
     cut = [m3.CrossSection.circle(R_CUT, SEG).translate(c) for c in centres]
     cut += [m3.CrossSection.circle(R_SLIP, 48).translate(q) for q in pins]
@@ -216,28 +274,13 @@ def generate(p, out_dir, log=print):
     if p['label'].strip():
         engr = text_cs(p['label'].strip(), 7.0).translate((0, -(PL_HY + FR_HY) / 2))
         frame = frame - slab(engr, FR_Z1 - p['label_depth'], FR_Z1 + 1)
+    return frame, anchors
 
-    # core: plate + hanging cubes + rounded cup rims, vents for air, pin sockets
-    core_plate = slab(rrect(FR_HX, FR_HY, FR_RC), 0, CORE_T)
-    skirt = slab(rrect(FR_HX, FR_HY, FR_RC), FR_Z1, 0.01) - cavity
-    zz = np.linspace(-R_EDGE, -0.03, 16)
-    rc = lambda z: R_TOP - (-z) * TAN
-    prof = [(rc(0) - 0.5, -R_EDGE)] + [(rc(z) - 0.05 + R_EDGE - np.sqrt(max(R_EDGE ** 2 - (z + R_EDGE) ** 2, 0)), z) for z in zz] \
-        + [(rc(0) + R_EDGE + 0.3, 0.5), (rc(0) - 0.5, 0.5)]
-    rim = m3.Manifold.revolve(m3.CrossSection([np.array(prof)], m3.FillRule.NonZero), SEG)
-    core = m3.Manifold.batch_boolean([core_plate, skirt, cubes_all] + [rim.translate((x, y, 0)) for x, y in centres], m3.OpType.Add)
-    vents = [(x, y, 1.5) for x, y in anchors[:]]
-    for cx, cy in centres:
-        for ang in (45, 135, 225, 315):
-            q = (cx + (R_TOP + WALL - 1) * np.cos(np.radians(ang)), cy + (R_TOP + WALL - 1) * np.sin(np.radians(ang)))
-            if abs(q[0]) < PL_HX - 2 and abs(q[1]) < PL_HY - 2:
-                vents.append((q[0], q[1], 1.5))
-    for x, y, r in vents:
-        core = core - m3.Manifold.cylinder(20, r, r, 32).translate((x, y, -5))
-    for x, y in pins:  # through holes for the steel pins, with a lead-in chamfer
-        core = core - m3.Manifold.cylinder(CORE_T - FR_Z1 + 2, R_SLIP, R_SLIP, 48).translate((x, y, FR_Z1 - 1))
-        core = core - m3.Manifold.cylinder(1.0, R_SLIP + 1.0, R_SLIP, 48).translate((x, y, FR_Z1 - 0.01))
 
+def _finish(p, out_dir, log, choco, FRAME, frame, anchors, core, cavity, cubes_all, infos, hmaps, centres, pins, slots,
+            CORE_T, FORM_FLOOR, TRAY_D, CUP_D, WALL, FR_Z0, FR_Z1, FR_HX, FR_HY, FR_RC, PIN_D, R_PRESS, top,
+            SLOT_W, SLOT_D, SLOT_H, **_):
+    """Pry slots, outer form, checks, files, info, preview, guide."""
     def slot(x, y, axis, z0):
         """Pocket open to the outside at the edge: a screwdriver fits in and levers against the frame."""
         w, d = (SLOT_W, 2 * SLOT_D + 2) if axis == 'y' else (2 * SLOT_D + 2, SLOT_W)
@@ -255,33 +298,38 @@ def generate(p, out_dir, log=print):
     lo_len, hi_len = depth + (FR_Z1 - FR_Z0) + 4, depth + (FR_Z1 - FR_Z0) + (CORE_T - FR_Z1)
     std = [n for n in (8, 10, 12, 14, 16, 18, 20, 24, 28, 30, 32, 35, 40) if lo_len <= n <= hi_len]
     pin_len = std[-1] if std else int(np.ceil(lo_len))
-    silicone = (cavity - core) - frame
+    silicone = (cavity - core) - frame if FRAME else cavity - core
 
-    for nm, mm in [('Silikon', silicone), ('Kern', core), ('Aussenform', form), ('Rahmen', frame)]:
+    for nm, mm in [('Silikon', silicone), ('Kern', core), ('Aussenform', form)] + ([('Rahmen', frame)] if FRAME else []):
         if mm.status() != m3.Error.NoError or mm.volume() <= 0:
             raise RuntimeError(tr('Geometriefehler im Teil {part}: {s}', part=tr(nm), s=mm.status()))
 
     log(tr('STL schreiben ...'))
     files = {}
-    for label, fn, mm in [('1 Aussenform (drucken)', '1_Aussenform.stl', on_bed(form)),
-                          ('2 Rahmen PETG (drucken)', '2_Rahmen_PETG.stl', on_bed(frame)),
-                          ('3 Kern (drucken)', '3_Kern.stl', on_bed(core.rotate((180, 0, 0)))),
-                          ('Silikonform (Vorschau)', 'Vorschau_Silikon.stl', on_bed(silicone))]:
-        save_stl(mm, f'{out_dir}/{tr(fn)}'); files[tr(label)] = tr(fn)
+    parts = [('1 Aussenform (drucken)', '1_Aussenform.stl', form)]
+    parts += [('2 Rahmen PETG (drucken)', '2_Rahmen_PETG.stl', frame), ('3 Kern (drucken)', '3_Kern.stl', core.rotate((180, 0, 0)))] \
+        if FRAME else [('2 Kern (drucken)', '2_Kern.stl', core.rotate((180, 0, 0)))]
+    for label, fn, mm in parts + [('Silikonform (Vorschau)', 'Vorschau_Silikon.stl', silicone)]:
+        save_stl(on_bed(mm), f'{out_dir}/{tr(fn)}'); files[tr(label)] = tr(fn)
+    filling = cubes_all.volume() / 1000
     info = dict(Wuerfel=infos, Becher_tiefe_mm=round(CUP_D, 1), Wand_unten_mm=round(WALL, 1),
-                Silikon_cm3=round(silicone.volume() / 1000), Eis_cm3=round(cubes_all.volume() / 1000),
-                Rahmen_mm=f'{2 * FR_HX:.0f} x {2 * FR_HY:.0f}', Verankerungen=len(anchors),
+                Silikon_cm3=round(silicone.volume() / 1000))
+    if choco:
+        info.update(Mulden=len(centres), Schokolade_g=round(filling * CHOCOLATE_DENSITY), Groesse_mm=f'{2 * FR_HX:.0f} x {2 * FR_HY:.0f}')
+    else:
+        info.update(Eis_cm3=round(filling), Rahmen_mm=f'{2 * FR_HX:.0f} x {2 * FR_HY:.0f}', Verankerungen=len(anchors))
+    info.update(
                 Stifte=tr('4 Zylinderstifte {d} × {l} mm (ISO 2338 / ISO 8734). Sie sitzen {depth} mm tief in der Aussenform und ragen {lid} mm in den Deckel.',  # noqa: E501
                            d=f'{PIN_D:g}', l=pin_len, depth=f'{depth:g}',
                           lid=num(pin_len - lo_len + 4)),
                 Material=material('Silikon', silicone.volume() / 1000, SILICONE_DENSITY))
+    view = [(tr('Aussenform'), form, (.55, .7, .9))] + ([(tr('Rahmen PETG'), frame, (.95, .6, .3))] if FRAME else []) \
+        + [(tr('Kern'), core.rotate((180, 0, 0)), (.7, .85, .6)), (tr('Silikon'), silicone, (.9, .5, .5))]
     fn_prev = tr('Vorschau.png')
-    _preview(hmaps, infos, p['grid'], [(tr('Aussenform'), form, (.55, .7, .9)), (tr('Rahmen PETG'), frame, (.95, .6, .3)),
-                                       (tr('Kern'), core.rotate((180, 0, 0)), (.7, .85, .6)), (tr('Silikon'), silicone, (.9, .5, .5))],
-             out_dir, fn_prev)
+    _preview(hmaps, infos, p['grid'], view, out_dir, fn_prev)
     files[tr('Vorschau')] = fn_prev
-    files[tr('Anleitung (PDF)')] = _guide(p, info, out_dir, fn_prev, top)
-    files[tr('Einstellungen (zum Wiederladen)')] = save_settings(out_dir, 'eis', p, info)
+    files[tr('Anleitung (PDF)')] = (_guide_choco if choco else _guide)(p, info, out_dir, fn_prev, top)
+    files[tr('Einstellungen (zum Wiederladen)')] = save_settings(out_dir, 'schoko' if choco else 'eis', p, info)
     return dict(files=files, info=info, preview=fn_prev)
 
 
@@ -334,11 +382,65 @@ def _guide(p, info, out_dir, fn_prev, top):
     return fn
 
 
+def generate_choco(p, out_dir, log=print):
+    """Chocolate mold: the ice tray without frame, small round or n-gon pralines in a free grid."""
+    return generate({**CHOCO_DEFAULTS, **p}, out_dir, log)
+
+
+def _guide_choco(p, info, out_dir, fn_prev, top):
+    import guide
+    f1, f2 = tr('1_Aussenform.stl'), tr('2_Kern.stl')
+    fn = tr('Anleitung.pdf')
+    w = info['Material']['Reserve_g']
+    form = tr('rund') if p.get('shape', 'circle') == 'circle' else tr('{n}-Eck', n=segments(p))
+    cubes = []
+    for i, w_ in enumerate(info['Wuerfel']):
+        row = (w_['name'] or tr('Würfel {k}', k=i + 1),
+               tr('{s}, Überhöhung {e}×, Sockel {b} mm', s=w_['Massstab'], e=num(w_['Ueberhoehung'], 2), b=num(w_['Sockel_mm'])))
+        if row not in cubes:
+            cubes.append(row)
+    guide.write(
+        f'{out_dir}/{fn}', f"{tr('Schokoladenform')} – {tr('Anleitung')}",
+        tr('Silikonform für Pralinen mit Gelände. Gedruckt werden Aussenform und Kern; das Silikon wird dazwischen gegossen.'),
+        f'{out_dir}/{fn_prev}',
+        facts=[(tr('Mulden'), tr('{n} Stück ({c} × {r}), {f}, Ø {d} mm, {h} mm hoch (alle Gipfel gleich hoch)',
+                                 n=info['Mulden'], c=int(p['cols']), r=int(p['rows']), f=form, d=num(p['cube_d']), h=num(top))),
+               (tr('Grösse (mm)'), info['Groesse_mm']),
+               (tr('Schokolade pro Füllung'), tr('etwa {g} g', g=info['Schokolade_g']))] + cubes,
+        parts=[(f1, tr('drucken: PETG oder PLA, ohne Stützen')),
+               (f2, tr('drucken wie in der Datei: Platte unten, Berge oben, ohne Stützen')),
+               (tr('Metallstifte'), info['Stifte']),
+               (tr('Silikon'), tr('lebensmitteltaugliches Platin-Silikon (additionsvernetzt), Shore A 20–30'))],
+        material=info['Material'],
+        steps=[tr('Die zwei Teile drucken (siehe oben). Für feine Gipfel eine kleine Schichthöhe wählen, etwa 0,1 mm.'),
+               tr('Die 4 Metallstifte in die Löcher der Aussenform drücken, notfalls mit einem Hammer vorsichtig einklopfen. '
+                  'Den Kern zur Probe aufsetzen: Er muss leicht über die Stifte gleiten.'),
+               tr('Silikon abwiegen, etwa {g} mit Reserve, und nach Anleitung des Herstellers mischen, meist 2–3 Minuten. Dabei '
+                  'Rand und Boden des Bechers auskratzen. Wenn möglich entgasen.', g=weight(w)),
+               tr('Das Silikon in einem dünnen Strahl in die Aussenform giessen, zuerst in die Mulden, bis die Form fast voll ist.'),
+               tr('Den Kern über die Stifte setzen und langsam gleichmässig nach unten drücken, bis er auf der Aussenform aufliegt. '
+                  'Überschüssiges Silikon tritt durch die kleinen Luftlöcher aus. Den Kern beschweren.'),
+               tr('Aushärten lassen, so lange wie der Hersteller angibt (meist 4–24 Stunden).'),
+               tr('Entformen: Einen flachen Schraubenzieher in die Hebelschlitze stecken und reihum ein wenig hebeln, bis der Kern '
+                  'frei ist. Dann den Kern gerade abziehen und die Silikonform aus der Aussenform biegen.'),
+               tr('Die kleinen Silikonzapfen der Luftlöcher abschneiden und die Form vor dem ersten Gebrauch gründlich spülen.'),
+               tr('Schokolade temperieren, in die Mulden füllen, auf den Tisch klopfen, damit Luft entweicht, und kühl fest werden '
+                  'lassen. Dann die Pralinen aus der weichen Form drücken.')],
+        tips=[tr('Für Lebensmittel nur lebensmitteltaugliches Platin-Silikon verwenden, kein Zinn-Silikon.'),
+              tr('Platin-Silikon härtet neben Schwefel, Latex oder frischem Kunstharz schlecht aus. Nitril- statt Latexhandschuhe tragen.'),
+              tr('Temperierte Schokolade glänzt und löst sich leichter. Die Form vorher nicht einfetten.')])
+    return fn
+
+
 def _preview(hmaps, infos, g, parts, out_dir, fn_prev):
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-    n = len(hmaps)
+    seen, maps = set(), []  # each mountain once (a chocolate mold can repeat a few mountains many times), at most 8
+    for hm, inf in zip(hmaps, infos):
+        if (inf['name'], inf['Massstab']) not in seen and len(maps) < 8:
+            seen.add((inf['name'], inf['Massstab'])); maps.append((hm, inf))
+    n = len(maps)
     fig = plt.figure(figsize=(4 * max(n, 4), 9), dpi=70)
-    for k, (hm, inf) in enumerate(zip(hmaps, infos)):
+    for k, (hm, inf) in enumerate(maps):
         ax = fig.add_subplot(2, max(n, 4), k + 1)
         hs = LightSource(315, 40).hillshade(np.nan_to_num(hm), vert_exag=1, dx=g, dy=g); hs[np.isnan(hm)] = 1
         ax.imshow(hs, cmap='gray', vmin=0, vmax=1); ax.set_axis_off()

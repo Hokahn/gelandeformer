@@ -1,5 +1,25 @@
 # Geländeformer
 
+**Real terrain from anywhere on Earth, turned into 3D-printable molds.** Pick a mountain on the map; the app downloads the elevation data (swisstopo 2 m in Switzerland, Copernicus 30 m worldwide) and builds ready-to-print STL files, a preview and a step-by-step PDF guide. English or German, light or dark.
+
+![Ice cube tray with the Matterhorn, Mount Fuji, Mount Everest and Kilimanjaro](docs/ice_tray.jpg)
+
+| | |
+|---|---|
+| ![Chocolate mold with six famous summits](docs/chocolate.jpg) | ![Concrete candle holder with the Matterhorn](docs/candle_holder.jpg) |
+| **Chocolate mold:** hexagon pralines with the Matterhorn, Mount Fuji, Mount Everest, Kilimanjaro, K2 and Denali | **Candle holder:** one-piece concrete mold, the Matterhorn with a tealight beside the summit |
+| ![Contour lines of Mount Fuji](docs/contour_lines.jpg) | ![Picking a mountain on the map](docs/app.jpg) |
+| **Contour lines:** Mount Fuji as a laser-ready SVG, layers by colour | **The map:** pick any mountain, drag the pink dot to set the scale |
+
+- **Four modes:** concrete candle holder, silicone ice cube tray, silicone chocolate mold, contour lines for the laser
+- **Ready to make:** STL files for every printed part, the amount of concrete, silicone or chocolate needed, and a PDF guide from printing to demolding
+- **Equal summits:** every cube or praline ends at the same height; flatter mountains get a higher base, too-high terrain keeps its summit and loses its valleys
+- **Download:** `Gelaendeformer.exe` under *Releases* (Windows, no installation). Your settings can be saved and loaded again.
+
+---
+
+*Ausführliche Beschreibung auf Deutsch:*
+
 Gelände von überall auf der Welt als Giessform, Eiswürfelform, Schokoladenform oder Höhenlinien-SVG.
 
 ## Starten

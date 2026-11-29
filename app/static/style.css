@@ -57,15 +57,16 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 footer { padding: 10px 14px; border-top: 1px solid var(--border); background: var(--panel); }
 #status { font-size: 12.5px; color: var(--muted); margin-top: 6px; max-height: 70px; overflow-y: auto; white-space: pre-line; }
 #status.err { color: var(--err); }
-main { flex: 1; position: relative; display: flex; flex-direction: column; }
+main { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; }  /* wide previews must not push it off screen */
 #map { flex: 1; }
 #result { height: 48%; border-top: 1px solid var(--border); display: flex; flex-direction: column; background: var(--panel); }
 #result[hidden] { display: none; }
 #result .bar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--border2); }
-#result .bar span { flex: 1; color: var(--muted); font-size: 12.5px; }
+#result .bar span { flex: 1; min-width: 0; color: var(--muted); font-size: 12.5px; }
+#result .bar button { flex-shrink: 0; }
 #result .body { flex: 1; display: flex; min-height: 0; }
 #rimg { flex: 1; min-width: 0; object-fit: contain; background: var(--img); }
-#rfiles { width: 260px; padding: 10px; border-left: 1px solid var(--border2); overflow-y: auto; }
+#rfiles { width: 260px; flex-shrink: 0; padding: 10px; border-left: 1px solid var(--border2); overflow-y: auto; }
 #rfiles a { display: block; margin: 4px 0; }
 .handle { background: #fff; border: 2px solid #d0d; border-radius: 50%; }
 .centre { background: #d0d; border: 2px solid #fff; border-radius: 50%; }

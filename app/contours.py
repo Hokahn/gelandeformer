@@ -194,8 +194,31 @@ def generate(p, out_dir, log=print):
     info = dict(Massstab=f"1:{p['scale_den']:.0f}", Groesse_mm=f'{W:.0f} x {H:.0f}', Linien=len(levels),
                 Gelaende_m=f'{lo:.0f}–{hi:.0f}', Gipfel=len(peak_geoms))
     json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
-    return dict(files={tr('SVG für Laser'): fn_svg, tr('Höhenkarte 16 bit'): fn_png, tr('Vorschau'): fn_prev},
-                info=info, preview=fn_prev)
+    fn_pdf = _guide(p, info, out_dir, fn_svg, fn_png, fn_prev)
+    return dict(files={tr('SVG für Laser'): fn_svg, tr('Höhenkarte 16 bit'): fn_png, tr('Vorschau'): fn_prev,
+                       tr('Anleitung (PDF)'): fn_pdf}, info=info, preview=fn_prev)
+
+
+def _guide(p, info, out_dir, fn_svg, fn_png, fn_prev):
+    import guide
+    fn = tr('Anleitung.pdf')
+    guide.write(
+        f'{out_dir}/{fn}', f"{tr('Höhenlinien')} – {tr('Anleitung')}",
+        tr('Höhenlinien als SVG zum Lasern: gravieren, ritzen oder schneiden.'),
+        f'{out_dir}/{fn_prev}',
+        facts=[(tr('Grösse (mm)'), info['Groesse_mm']), (tr('Massstab'), info['Massstab']), (tr('Linien'), info['Linien']),
+               (tr('Gelände (m)'), info['Gelaende_m']), (tr('Gipfel'), info['Gipfel'])],
+        parts=[(fn_svg, tr('Vektordatei in Millimetern, Ebenen nach Farbe')),
+               (fn_png, tr('16-bit-Höhenkarte für Graustufen-Gravuren oder andere Programme'))],
+        steps=[tr('Die SVG-Datei ({f}) in LightBurn oder einer anderen Lasersoftware öffnen. Sie ist in Millimetern angelegt, die '
+                  'Grösse stimmt also schon.', f=fn_svg),
+               tr('Die Ebenen sind nach Farbe getrennt: Linien schwarz, Hauptlinien blau, Beschriftung magenta, Gipfel rot, Umriss grün. '
+                  'Jeder Farbe eigene Leistung und Geschwindigkeit geben.'),
+               tr('Offene Linien gravieren oder ritzen (als Linie). Geschlossene Konturen füllen oder als Linie schneiden.'),
+               tr('Zuerst einen Probeschnitt auf einem Reststück machen und die Werte anpassen.'),
+               tr('Den Umriss zuletzt schneiden, damit das Werkstück bis zum Schluss fest liegt.')],
+        tips=[tr('Beim Lasern gut lüften und das Gerät nie unbeaufsichtigt lassen.')])
+    return fn
 
 
 if __name__ == '__main__':

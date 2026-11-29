@@ -449,7 +449,7 @@ function showResult(folder, r) {
   $('#rinfo').textContent = `ausgabe/${folder} · ` + info.map(([k, v]) => `${t(INFO[k] || k.replace(/_/g, ' '))}: ${v}`).join(' · ');
   $('#rfiles').innerHTML = materialHTML(r.info.Material)
     + `<b>${t('Dateien')}</b>` + Object.entries(r.files).map(([k, f]) => `<a href="/ausgabe/${folder}/${f}" download>${k}</a>`).join('')
-    + (r.info.Wuerfel ? `<br><b>${t('Würfel')}</b>` + r.info.Wuerfel.map(w => `<div class="hint">${w.name}: ${w.Massstab}, ${w.Ueberhoehung}×</div>`).join('') : '');
+    + (r.info.Wuerfel ? `<br><b>${t('Würfel')}</b>` + r.info.Wuerfel.map(w => `<div class="hint">${w.name}: ${w.Massstab}, ${nf(w.Ueberhoehung, 2)}×, ${t('Sockel {b} mm', { b: nf(w.Sockel_mm, 1) })}</div>`).join('') : '');
   setTimeout(() => map.invalidateSize(), 50);
 }
 $('#ropen').onclick = () => fetch('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder: lastFolder, lang: LANG }) });

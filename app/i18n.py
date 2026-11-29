@@ -42,6 +42,18 @@ def set_lang(code):
     _local.lang = code if code in languages() else 'de'
 
 
+def num(x, d=1):
+    """Number for texts: no trailing ',0', decimal comma in German, point otherwise."""
+    s = f'{x:.{d}f}'
+    if d and set(s.split('.')[1]) == {'0'}:
+        s = s.split('.')[0]
+    return s.replace('.', ',') if getattr(_local, 'lang', 'de') == 'de' else s
+
+
+def weight(g):
+    return f'{num(g / 1000, 2)} kg' if g >= 1000 else f'{g:.0f} g'
+
+
 def tr(text, **kw):
     lang = getattr(_local, 'lang', 'de')
     t = table(lang).get(text, text) if lang != 'de' else text

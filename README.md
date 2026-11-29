@@ -10,6 +10,8 @@ Gelände von überall auf der Welt als Giessform, Eiswürfelform oder Höhenlini
 
 In beiden Fällen das schwarze Fenster offen lassen; zum Beenden schliessen. Eine Internetverbindung wird gebraucht (Karte und Höhendaten).
 
+Zu jedem Durchgang gibt es eine PDF-Anleitung (`Anleitung.pdf`) mit Vorschau, Massen, Teileliste, Materialmenge und den Schritten vom Drucken bis zum Entformen.
+
 Alle Ergebnisse landen im Ordner `ausgabe/` neben der .exe bzw. dem Programmordner, je Durchgang ein Unterordner mit Datum und Uhrzeit. Darin liegt auch `einstellungen.json` mit allen verwendeten Werten.
 
 ## Höhendaten
@@ -28,7 +30,7 @@ Gipfelnamen kommen von Wikidata, als Ersatz von OpenStreetMap.
 
 **Kerzenhalter** – einteilige Form für Beton/Zement, Gelände kopfüber am Formboden. Form (Kreis, N-Eck, Rechteck), Grösse, Massstab, Überhöhung (fix oder automatisch aus der Gesamthöhe), beliebig viele Kerzen frei platzierbar oder automatisch an flache, tiefe Stellen. Alle Kanten (Rand, Lochrand, Lochboden, Ecken) sind gerundet. Ausgabe: `Form.stl`, Vorschau des Giesslings als STL und Bild. Im Ergebnis steht, wie viel Beton bzw. Zement du brauchst (Volumen und Gewicht, auch mit 10 % Reserve).
 
-**Eiswürfelform** – Silikonform mit 4, 6 oder 8 Würfeln. Berge mit „+ Berg“ hinzufügen (springt auf den nächsten Gipfel), Massstab pro Berg mit dem rosa Punkt oder als Zahl. Überhöhung automatisch (passend zur Würfelhöhe) oder fix. Ausgabe: Aussenform, PETG-Rahmen und Kern (Deckel) als STL, dazu Silikon-Vorschau und Bild. Im Ergebnis steht, wie viel Silikon du brauchst (Volumen und Gewicht, auch mit 10 % Reserve und je Komponente bei 1:1).
+**Eiswürfelform** – Silikonform mit 4, 6 oder 8 Würfeln. Berge mit „+ Berg“ hinzufügen (springt auf den nächsten Gipfel), Massstab pro Berg mit dem rosa Punkt oder als Zahl. Überhöhung automatisch (passend zur Würfelhöhe) oder fix. Alle Gipfel enden auf der gleichen Höhe: Zuerst gilt die Gesamthöhe, dann der Mindest-Sockel, dann die Überhöhung (höchstens bis zur Grenze bzw. zum festen Faktor). Bleibt ein flacher Berg darunter, wird nur sein Sockel hochgezogen. Ausgabe: Aussenform, PETG-Rahmen und Kern (Deckel) als STL, dazu Silikon-Vorschau und Bild. Im Ergebnis steht, wie viel Silikon du brauchst (Volumen und Gewicht, auch mit 10 % Reserve und je Komponente bei 1:1).
 
 - Ausgerichtet wird mit 4 Metall-Zylinderstiften (Standard 4 × 20 mm, ISO 2338 / ISO 8734): Sie sitzen fest in Sacklöchern der Aussenform und gehen mit etwas Spiel durch Rahmen und Deckel. Die nötige Länge steht in `einstellungen.json`.
 - Silikon haftet nicht an PETG. Der Rahmen hält deshalb über viele Löcher, die oben und unten angesenkt sind: Das Silikon fliesst hinein und bildet Nieten mit Köpfen auf beiden Seiten. Die Löcher sitzen über die ganze Fläche im Silikon verteilt, auch rundum am Rand und in den Ecken.

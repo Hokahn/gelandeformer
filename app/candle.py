@@ -7,7 +7,7 @@ import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.colors import LightSource
 
-from i18n import tr
+from i18n import tr, num, weight
 from common import (outline_mm, half_extent, cross_section, drafted_prism, Terrain, quarter_drop,
                     heightfield, save_stl, on_bed, hole_solid)
 
@@ -128,6 +128,7 @@ def generate(p, out_dir, log=print):
                 Material=material('Beton', vol, CONCRETE_DENSITY))
     _preview(T, H, inside, poly, holes, info, out_dir, fn_prev)
     files[tr('Vorschau')] = fn_prev
+    files[tr('Anleitung (PDF)')] = _guide(p, info, holes, out_dir, fn_mold, fn_prev)
     json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     return dict(files=files, info=info, preview=fn_prev)
 
@@ -140,6 +141,41 @@ def material(kind, cm3, density):
     """How much casting material to mix: volume, weight, and both with 10 % reserve."""
     return dict(Art=kind, cm3=round(cm3), g=round(cm3 * density), Reserve_cm3=round(cm3 * RESERVE),
                 Reserve_g=round(cm3 * density * RESERVE), Dichte=density)
+
+
+def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
+    import guide
+    size = f"{p['size_w']:g} × {p['size_h']:g} mm" if p['shape'] == 'rect' else f"Ø {p['size_w']:g} mm"
+    fn = tr('Anleitung.pdf')
+    w = info['Material']['Reserve_g']
+    guide.write(
+        f'{out_dir}/{fn}', f"{tr('Kerzenhalter')} – {tr('Anleitung')}",
+        tr('Einteilige Giessform für einen Kerzenhalter aus Beton oder Zement. Das Gelände liegt kopfüber am Formboden.'),
+        f'{out_dir}/{fn_prev}',
+        facts=[(tr('Grösse'), size), (tr('Massstab'), info['Massstab']), (tr('Überhöhung'), f"{num(info['Ueberhoehung'], 2)}×"),
+               (tr('Gelände'), f"{info['Gelaende_m']} m"), (tr('Höhe Giessling'), f"{num(info['Hoehe_mm'])} mm"),
+               (tr('Formhöhe'), f"{num(info['Formhoehe_mm'])} mm")]
+              + [(tr('Kerze {n}', n=i + 1), tr('Loch Ø {d} mm, {t} mm tief', d=num(h[3]), t=num(h[4]))) for i, h in enumerate(holes)],
+        parts=[(fn_mold, tr('drucken: PETG oder PLA, Öffnung nach oben, ohne Stützen'))],
+        material=info['Material'],
+        steps=[tr('Die Form ({f}) drucken: PETG oder PLA, mit der Öffnung nach oben, ohne Stützen. 3–4 Wände und 15–20 % Füllung '
+                  'reichen; eine Schichthöhe von 0,12–0,16 mm zeigt das Gelände feiner.', f=fn_mold),
+               tr('Die Form innen dünn mit Trennmittel einreiben, zum Beispiel Trennspray, Vaseline oder Speiseöl. '
+                  'Überschuss abwischen, sonst gibt es Flecken.'),
+               tr('Beton oder Giesszement nach Packungsangabe anrühren, etwa {g} mit Reserve. Zuerst das Wasser, dann das '
+                  'Pulver, und klumpenfrei rühren. Die Masse soll etwa so flüssig wie Joghurt sein.',
+                  g=weight(w)),
+               tr('Die Form auf eine ebene Unterlage stellen und langsam bis zum Rand füllen. Ein bis zwei Minuten seitlich an die '
+                  'Form klopfen, damit Luftblasen aufsteigen.'),
+               tr('Abgedeckt mindestens 24 Stunden aushärten lassen, oder so lange, wie es auf der Packung steht.'),
+               tr('Entformen: Die Wände der Form leicht nach aussen biegen und den Giessling herausdrücken. Die Entformschräge '
+                  'hilft dabei.'),
+               tr('Den Giessling noch einige Tage trocknen lassen. Dann die Teelichter in die Löcher setzen, immer mit ihrer '
+                  'Alu- oder Kunststoffhülle.')],
+        tips=[tr('Zement ist ätzend: Handschuhe und Schutzbrille tragen, beim Anrühren des Pulvers eine Staubmaske.'),
+              tr('Für feine Details eignet sich eine feinkörnige Giessmasse (zum Beispiel Raysin oder Kreativbeton) besser als Baubeton.'),
+              tr('Brennende Kerzen nie unbeaufsichtigt lassen und den Halter auf eine hitzefeste Unterlage stellen.')])
+    return fn
 
 
 def _preview(T, H, inside, poly, holes, info, out_dir, fn_prev):

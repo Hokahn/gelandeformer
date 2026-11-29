@@ -12,7 +12,7 @@ from matplotlib.colors import LightSource
 from matplotlib.textpath import TextPath
 from matplotlib.font_manager import FontProperties
 
-from i18n import tr
+from i18n import tr, num, weight
 from candle import material
 from common import Terrain, heightfield, save_stl, on_bed, SEG
 
@@ -82,19 +82,29 @@ def anchor_points(pl_hx, pl_hy, pl_rc, fr_hx, centres, r_cut):
     return pts
 
 
-def ice_cube(c, p, log):
-    R = p['cube_d'] / 2; rho = p['fillet']; tan = np.tan(np.radians(p['draft']))
+def cube_terrain(c, p, log):
+    """Elevation data and vertical scale of one cube (sv: mm of cube per metre of terrain)."""
+    R = p['cube_d'] / 2
     scale_den = 2 * c['radius_m'] * 1000 / p['cube_d']
     T = Terrain(c['lon'], c['lat'], scale_den, R + 1.5, R + 1.5, p['grid'], p['source'], log)
+    ins = np.hypot(T.X, T.Y) <= R
+    lo, hi = float(T.elev[ins].min()), float(T.elev[ins].max())
+    # order of priority: 1. total height, 2. minimum base, 3. exaggeration (fills the rest, at most the auto limit
+    # or the fixed factor), 4. the base is raised afterwards so every summit ends at the total height
+    cap = p['max_auto_exag'] if p['exag_mode'] == 'auto' else p['exag']
+    sv = min((p['cube_h'] - p['base']) / max(hi - lo, 1.0), T.s * cap)
+    return dict(T=T, lo=lo, hi=hi, sv=sv, scale_den=scale_den, relief=(hi - lo) * sv)
+
+
+def ice_cube(c, p, tt, top):
+    """One ice cube whose highest point is at `top` mm: a flatter mountain gets a higher base instead of a
+    smaller cube, so all summits end at the same height."""
+    R = p['cube_d'] / 2; rho = p['fillet']; tan = np.tan(np.radians(p['draft']))
+    T, lo, hi, sv, scale_den = tt['T'], tt['lo'], tt['hi'], tt['sv'], tt['scale_den']
     rr = np.hypot(T.X, T.Y)
     ins = rr <= R
-    lo, hi = float(T.elev[ins].min()), float(T.elev[ins].max())
-    relief = p['cube_h'] - p['base']
-    if p['exag_mode'] == 'auto':
-        sv = min(relief / max(hi - lo, 1.0), T.s * p['max_auto_exag'])
-    else:
-        sv = T.s * p['exag']
-    h = p['base'] + (T.elev - lo) * sv
+    base = max(p['base'], top - tt['relief'])
+    h = base + (T.elev - lo) * sv
     # fillet between draft cone and terrain: quarter circle tangent to the wall
     d = (R - 0.05 - (h - rho) * tan) - rr
     dd = np.clip(d, 0, rho)
@@ -104,7 +114,7 @@ def ice_cube(c, p, log):
     hf = heightfield(T.X, T.Y, h2, -1.0)
     cone = m3.Manifold.cylinder(hmax + 3, R + tan, R - (hmax + 2) * tan, SEG).translate((0, 0, -1))
     info = dict(name=c.get('name', ''), Massstab=f'1:{scale_den:.0f}', Ueberhoehung=round(sv / T.s, 2),
-                Hoehe_mm=round(hmax, 1), Gelaende_m=f'{lo:.0f}–{hi:.0f}')
+                Hoehe_mm=round(hmax, 1), Sockel_mm=round(base, 1), Gelaende_m=f'{lo:.0f}–{hi:.0f}')
     return hf ^ cone, info, np.where(ins, h2, np.nan)
 
 
@@ -151,10 +161,15 @@ def generate(p, out_dir, log=print):
     SLOT_W, SLOT_D, SLOT_H = 14.0, 6.0, 2.0
     centres = [((i - (cols - 1) / 2) * PITCH, ((rows - 1) / 2 - j) * PITCH) for j in range(rows) for i in range(cols)]
 
+    # first the terrain of every mountain, then one common summit height for all cubes
+    terr = {}
+    for k, c in enumerate(p['cubes'][:count]):
+        log(tr('Würfel {k}/{n}: {name} ...', k=k + 1, n=min(count, len(p['cubes'])), name=c.get('name') or tr('Berg')))
+        terr[k] = cube_terrain(c, p, log)
+    top = p['cube_h']  # every relief fits below it (see cube_terrain), flatter ones get a higher base
     cubes, infos, hmaps = [], [], []
     for k, (c, pos) in enumerate(zip(sel, centres)):
-        log(tr('Würfel {k}/{n}: {name} ...', k=k + 1, n=count, name=c.get('name') or tr('Berg')))
-        ice, info, hm = ice_cube(c, p, log)
+        ice, info, hm = ice_cube(c, p, terr[k % len(p['cubes'])], top)
         infos.append(info); hmaps.append(hm)
         cubes.append(ice.rotate((180, 0, 0)).translate((pos[0], pos[1], 0)))  # hangs upside down in the tray
     CUP_D = max(i['Hoehe_mm'] for i in infos)
@@ -258,15 +273,62 @@ def generate(p, out_dir, log=print):
                 Rahmen_mm=f'{2 * FR_HX:.0f} x {2 * FR_HY:.0f}', Verankerungen=len(anchors),
                 Stifte=tr('4 Zylinderstifte {d} × {l} mm (ISO 2338 / ISO 8734). Sie sitzen {depth} mm tief in der Aussenform und ragen {lid} mm in den Deckel.',  # noqa: E501
                            d=f'{PIN_D:g}', l=pin_len, depth=f'{depth:g}',
-                          lid=f'{pin_len - lo_len + 4:.1f}'),
+                          lid=num(pin_len - lo_len + 4)),
                 Material=material('Silikon', silicone.volume() / 1000, SILICONE_DENSITY))
     fn_prev = tr('Vorschau.png')
     _preview(hmaps, infos, p['grid'], [(tr('Aussenform'), form, (.55, .7, .9)), (tr('Rahmen PETG'), frame, (.95, .6, .3)),
                                        (tr('Kern'), core.rotate((180, 0, 0)), (.7, .85, .6)), (tr('Silikon'), silicone, (.9, .5, .5))],
              out_dir, fn_prev)
     files[tr('Vorschau')] = fn_prev
+    files[tr('Anleitung (PDF)')] = _guide(p, info, out_dir, fn_prev, top)
     json.dump(dict(params=p, info=info), open(f'{out_dir}/einstellungen.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
     return dict(files=files, info=info, preview=fn_prev)
+
+
+def _guide(p, info, out_dir, fn_prev, top):
+    import guide
+    f1, f2, f3 = tr('1_Aussenform.stl'), tr('2_Rahmen_PETG.stl'), tr('3_Kern.stl')
+    fn = tr('Anleitung.pdf')
+    w = info['Material']['Reserve_g']
+    cubes = []  # each mountain once, even if it is used for several cubes
+    for i, w_ in enumerate(info['Wuerfel']):
+        row = (w_['name'] or tr('Würfel {k}', k=i + 1),
+               tr('{s}, Überhöhung {e}×, Sockel {b} mm', s=w_['Massstab'], e=num(w_['Ueberhoehung'], 2), b=num(w_['Sockel_mm'])))
+        if row not in cubes:
+            cubes.append(row)
+    guide.write(
+        f'{out_dir}/{fn}', f"{tr('Eiswürfelform')} – {tr('Anleitung')}",
+        tr('Silikonform für Eiswürfel mit Gelände. Gedruckt werden Aussenform, Rahmen und Kern; das Silikon wird dazwischen '
+           'gegossen und hält am Rahmen.'),
+        f'{out_dir}/{fn_prev}',
+        facts=[(tr('Würfel'), tr('{n} Stück, Ø {d} mm, {h} mm hoch (alle Gipfel gleich hoch)', n=len(info['Wuerfel']),
+                                 d=f"{p['cube_d']:g}", h=f'{top:.0f}')),
+               (tr('Rahmen (mm)'), info['Rahmen_mm'])] + cubes,
+        parts=[(f1, tr('drucken: PETG oder PLA, ohne Stützen')), (f2, tr('drucken in PETG, flach liegend')),
+               (f3, tr('drucken wie in der Datei: Platte unten, Würfel oben, ohne Stützen')),
+               (tr('Metallstifte'), info['Stifte']),
+               (tr('Silikon'), tr('lebensmitteltaugliches Platin-Silikon (additionsvernetzt), Shore A 20–30'))],
+        material=info['Material'],
+        steps=[tr('Die drei Teile drucken (siehe oben).'),
+               tr('Die 4 Metallstifte in die Löcher der Aussenform drücken, notfalls mit einem Hammer vorsichtig einklopfen. '
+                  'Rahmen und Kern zur Probe aufsetzen: Sie müssen leicht über die Stifte gleiten.'),
+               tr('Silikon abwiegen, etwa {g} mit Reserve, und nach Anleitung des Herstellers mischen, meist 2–3 Minuten. Dabei '
+                  'Rand und Boden des Bechers auskratzen. Wenn möglich entgasen.', g=weight(w)),
+               tr('Das Silikon in einem dünnen Strahl in die Aussenform giessen, zuerst in die Becher, bis die Form knapp unter dem '
+                  'oberen Rand gefüllt ist.'),
+               tr('Den Rahmen über die Stifte legen und langsam ins Silikon drücken. Die Luft entweicht durch die Löcher im Rahmen. '
+                  'Den Rahmen mit dem restlichen Silikon dünn bedecken.'),
+               tr('Den Kern über die Stifte setzen und gleichmässig nach unten drücken, bis er auf dem Rahmen aufliegt. '
+                  'Überschüssiges Silikon tritt durch die kleinen Luftlöcher aus. Den Kern beschweren.'),
+               tr('Aushärten lassen, so lange wie der Hersteller angibt (meist 4–24 Stunden).'),
+               tr('Entformen: Einen flachen Schraubenzieher in die Hebelschlitze zwischen Kern und Rahmen stecken und reihum ein '
+                  'wenig hebeln, bis der Kern frei ist. Dann den Kern gerade nach oben abziehen.'),
+               tr('Mit den Schlitzen zwischen Aussenform und Rahmen das Silikonteil samt Rahmen aus der Aussenform heben.'),
+               tr('Die kleinen Silikonzapfen der Luftlöcher abschneiden und die Form vor dem ersten Gebrauch gründlich spülen.')],
+        tips=[tr('Für Eis nur lebensmitteltaugliches Platin-Silikon verwenden, kein Zinn-Silikon.'),
+              tr('Platin-Silikon härtet neben Schwefel, Latex oder frischem Kunstharz schlecht aus. Nitril- statt Latexhandschuhe tragen.'),
+              tr('Ein Trennmittel ist bei PETG und PLA meist nicht nötig; ein dünner Film Vaseline auf dem Kern erleichtert das Entformen.')])
+    return fn
 
 
 def _preview(hmaps, infos, g, parts, out_dir, fn_prev):

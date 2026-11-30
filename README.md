@@ -1,4 +1,4 @@
-# Geländeformer
+# Geländeformer – 3D-printable molds from real mountain terrain (candle holders, ice cubes, chocolate, laser contours)
 
 **Real terrain from anywhere on Earth, turned into 3D-printable molds.** Pick a mountain on the map; the app downloads the elevation data (swisstopo 2 m in Switzerland, Copernicus 30 m worldwide) and builds ready-to-print STL files, a preview and a step-by-step PDF guide. English or German, light or dark.
 
@@ -30,6 +30,35 @@ What was used:
 - **TPU 95A** for the printed mold: it bends, so the cast comes out easily
 - A **storm lighter** to quickly burn off the fine TPU strings before casting
 - A **massage gun** held against the mold to vibrate the air bubbles out of the fresh casting
+
+## Download and install (Windows)
+
+1. Download **`Gelaendeformer.exe`** from **[Releases](../../releases/latest)** and put it in a folder of its own.
+2. Double-click it. If Windows says "Windows protected your PC", click **More info → Run anyway** (the file is not signed).
+3. After 10–20 seconds the app opens in your browser. Keep the black window open and close it to quit.
+4. Results appear in the folder `ausgabe/` next to the .exe, one subfolder per run, with STL files, preview images, the PDF guide and `einstellungen.json`.
+
+An internet connection is needed for the map and the elevation data. Or run it from source with `Start.bat` (Python 3.10+).
+
+## Frequently asked questions
+
+**Can I make a 3D-printable mold of a real mountain, for example the Matterhorn?**
+Yes. Search for the mountain on the map, choose a mode, and the app builds the STL files from real elevation data.
+
+**Which elevation data does it use?**
+swisstopo swissALTI3D (2 m) in Switzerland and Copernicus GLO-30 (30 m) worldwide; AWS Terrain Tiles are available as a fast alternative.
+
+**What can I make?**
+A one-piece concrete candle holder, a silicone ice cube tray, a silicone chocolate mold, or laser-ready contour lines (SVG for LightBurn).
+
+**Which 3D printer and material do I need?**
+Any FDM printer. The molds are printed in TPU 95A (flexible, easy demolding) or PETG for the frame parts, see the cast photos above.
+
+**Is it free? Is it open source?**
+Yes, MIT license. It runs on your PC in the browser; only the map and elevation data come from the internet.
+
+**Can I use it in other languages?**
+English and German are included. Other languages can be added by copying `app/lang/en.json`.
 
 ---
 
@@ -109,3 +138,5 @@ Die Daten, die das Programm lädt, gehören den jeweiligen Anbietern. Bitte bei 
 - Hintergrundkarten: © OpenStreetMap-Mitwirkende, © OpenTopoMap (CC-BY-SA), © swisstopo
 
 Verwendete Bibliotheken (alle mit freien Lizenzen): numpy, scipy, rasterio/GDAL, pyproj/PROJ, manifold3d, shapely, matplotlib, Pillow, Flask, requests, Leaflet.
+
+<sub>Keywords: terrain mold, mountain mold, elevation data to STL, DEM to 3D print, topographic ice cube tray, chocolate mold, concrete candle holder, silicone mold, TPU mold, contour lines SVG, LightBurn, swisstopo, Copernicus DEM, Matterhorn, Mount Fuji, Python, Flask.</sub>

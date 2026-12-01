@@ -272,5 +272,18 @@
  "Feine Fäden vom Druck (vor allem bei TPU) kurz mit einem Sturmfeuerzeug abflammen, sonst zeichnen sie sich im Giessling ab. Nur kurz darüberfahren, damit die Form nicht schmilzt.": "Burn off the fine printing strings (especially with TPU) quickly with a storm lighter, otherwise they show in the cast. Only pass over them briefly so the mold does not melt.",
  "Die Form innen dünn mit Trennmittel einreiben, zum Beispiel Formentrennmittel (bewährt: Glorex), Trennspray oder Vaseline. Überschuss abwischen, sonst gibt es Flecken.": "Coat the inside of the mold thinly with release agent, for example mold release (tried and tested: Glorex), release spray or petroleum jelly. Wipe off any excess, otherwise it leaves stains.",
  "Die Form auf eine ebene Unterlage stellen und langsam bis zum Rand füllen. Dann ein bis zwei Minuten ein Massagegerät seitlich an die Form halten (oder kräftig an die Form klopfen), damit die Luftblasen aufsteigen.": "Put the mold on a level surface and fill it slowly up to the rim. Then hold a massage gun against the side of the mold for one or two minutes (or tap the mold firmly) so the air bubbles rise.",
- "Bewährt beim ersten Guss: Form aus TPU 95A, Glorex Formentrennmittel, Raysin 200, Fäden mit dem Sturmfeuerzeug abgeflammt und die Blasen mit einem Massagegerät herausvibriert.": "Tried and tested in the first cast: mold in TPU 95A, Glorex mold release, Raysin 200, strings burnt off with a storm lighter and the bubbles vibrated out with a massage gun."
+ "Bewährt beim ersten Guss: Form aus TPU 95A, Glorex Formentrennmittel, Raysin 200, Fäden mit dem Sturmfeuerzeug abgeflammt und die Blasen mit einem Massagegerät herausvibriert.": "Tried and tested in the first cast: mold in TPU 95A, Glorex mold release, Raysin 200, strings burnt off with a storm lighter and the bubbles vibrated out with a massage gun.",
+ "Schiebedeckel (PETG)": "Sliding lid (PETG)",
+ "Deckel: Spiel": "Lid: clearance",
+ "Deckel: Plattendicke": "Lid: plate thickness",
+ "Deckel: Wandstärke": "Lid: wall thickness",
+ "Deckel: Lippenbreite": "Lid: lip width",
+ "Deckel: Kantenrundung": "Lid: edge rounding",
+ "4 Schiebedeckel PETG (drucken)": "4 Sliding lid PETG (print)",
+ "4_Deckel_PETG.stl": "4_Lid_PETG.stl",
+ "Schiebedeckel PETG": "Sliding lid PETG",
+ "Der Schiebedeckel kollidiert mit Rahmen oder Silikon. Bitte Spiel oder Deckeldicke prüfen.": "The sliding lid collides with the frame or the silicone. Please check the clearance and the lid thickness.",
+ "drucken in PETG, umgedreht (Platte unten), ohne Stützen": "print in PETG, upside down (plate on the bed), no supports",
+ "Die vier Teile drucken (siehe oben).": "Print the four parts (see above).",
+ "Schiebedeckel: Den Deckel an der offenen Seite (mit der Daumenmulde) auf den Rahmenrand schieben, bis er am geschlossenen Ende anschlägt. Die Lippen greifen unter den Rahmen. Die Mulden nur zu etwa 90 % füllen, denn Wasser dehnt sich beim Gefrieren aus. Der Deckel schützt vor Staub, Gerüchen und Verschütten, er dichtet nicht ab.": "Sliding lid: push the lid onto the frame margin from the open side (the one with the thumb notch) until it stops at the closed end. The lips hook under the frame. Fill the cups only to about 90 %, because water expands when it freezes. The lid keeps out dust and smells and stops spills, but it does not seal."
 }

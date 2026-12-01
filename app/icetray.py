@@ -26,6 +26,7 @@ DEFAULTS = dict(
     rim=10.0, corner=15.0,          # silicone around the outer cups and corner radius: room for anchors in the frame
     pin_d=4.0, pin_press=0.1, pin_slip=0.4, pin_depth=10.0,  # steel dowel pins: press fit in the form, loose elsewhere
     label_depth=1.4,
+    lid=False, lid_clear=0.3, lid_top=2.5, lid_wall=2.5, lid_lip=5.0, lid_round=2.0,  # sliding PETG lid over the open ice
 )
 # chocolate: small pralines, free grid, round or n-gon, no frame in the silicone
 CHOCO_DEFAULTS = dict(DEFAULTS, kind='schoko', frame=False, shape='circle', n=6, cols=4, rows=3, cube_d=30.0, cube_h=14.0,
@@ -265,7 +266,44 @@ def generate(p, out_dir, log=print):
     for x, y in pins:  # through holes for the steel pins, with a lead-in chamfer
         core = core - m3.Manifold.cylinder(CORE_T - FR_Z1 + 2, R_SLIP, R_SLIP, 48).translate((x, y, FR_Z1 - 1))
         core = core - m3.Manifold.cylinder(1.0, R_SLIP + 1.0, R_SLIP, 48).translate((x, y, FR_Z1 - 0.01))
+    lid, lid_size = (None, None)
+    if FRAME and p['lid']:
+        lid, lid_size = _lid(p, FR_HX, FR_HY, FR_RC, FR_Z0)
+        if (lid ^ frame).volume() > 0.5 or (lid ^ cavity).volume() > 0.5:
+            raise ValueError(tr('Der Schiebedeckel kollidiert mit Rahmen oder Silikon. Bitte Spiel oder Deckeldicke prüfen.'))
     return _finish(**locals())
+
+
+def _lid(p, FR_HX, FR_HY, FR_RC, FR_Z0):
+    """PETG sliding lid: a plate over the silicone, two rails with lips that hook under the frame margin that sticks out
+    of the silicone, a closed end wall as stop. It slides along the longer side. Rounded corners and top edge."""
+    cl, top_t, wall, lip_w, rr = p['lid_clear'], p['lid_top'], p['lid_wall'], p['lid_lip'], p['lid_round']
+    LIP_T, V_CL = 2.0, 0.2            # lip thickness, vertical play under the frame
+    swap = FR_HX > FR_HY              # slide along x if the frame is longer in x
+    S, L = (FR_HY, FR_HX) if swap else (FR_HX, FR_HY)
+    xi, yi = S + cl, L + cl           # inner half sizes
+    xo, yo = xi + wall, yi + wall
+    Ri = FR_RC + cl                   # inner corner follows the frame corner, outer corner is rounder still
+    Ro = Ri + wall
+    z_top, z_bot = cl + top_t, FR_Z0 - V_CL - LIP_T
+    rr = max(0.0, min(rr, top_t - 0.3))
+    sl = [slab(rrect(xo, yo, Ro), z_bot, z_top - rr)]
+    if rr > 0:
+        for ti in np.linspace(0, rr, 10):
+            oi = rr - np.sqrt(max(rr ** 2 - ti ** 2, 0))
+            sl.append(slab(rrect(xo - oi, yo - oi, Ro - oi), z_top - rr + ti, z_top - rr + ti + 0.01))
+    body = m3.Manifold.batch_hull(sl)
+    # cavity under the plate: open at the -y end so the lid slides on from there
+    cav_cs = rrect(xi, yi, Ri) + m3.CrossSection.square((2 * xi, yo + 1), False).translate((-xi, -(yo + 1)))
+    lid = body - slab(cav_cs, z_bot - 1, cl)
+    lips = m3.Manifold.batch_boolean([slab(m3.CrossSection.square((lip_w + 0.01, yo + yi - Ri), False).translate(
+        (sx * (xi - lip_w) if sx > 0 else -xi - 0.01, -yo)), z_bot, FR_Z0 - V_CL) for sx in (-1, 1)], m3.OpType.Add)
+    lid = lid + (lips ^ slab(rrect(xo, yo, Ro), z_bot, z_top))
+    # thumb notch in the plate at the open end
+    lid = lid - m3.Manifold.cylinder(top_t + 2, 12, 12, 64).translate((0, -yo, cl - 0.01))
+    if swap:
+        lid = lid.rotate((0, 0, 90))
+    return lid, (2 * yo, 2 * xo) if swap else (2 * xo, 2 * yo)
 
 
 def _frame(p, centres, pins, R_CUT, R_SLIP, PL_HX, PL_HY, PL_RC, FR_HX, FR_HY, FR_RC, FR_Z0, FR_Z1):
@@ -290,7 +328,7 @@ def _frame(p, centres, pins, R_CUT, R_SLIP, PL_HX, PL_HY, PL_RC, FR_HX, FR_HY, F
 
 def _finish(p, out_dir, log, choco, FRAME, frame, anchors, core, cavity, cubes_all, infos, hmaps, centres, pins, slots,
             CORE_T, FORM_FLOOR, TRAY_D, CUP_D, WALL, FR_Z0, FR_Z1, FR_HX, FR_HY, FR_RC, PIN_D, R_PRESS, top,
-            SLOT_W, SLOT_D, SLOT_H, **_):
+            SLOT_W, SLOT_D, SLOT_H, lid=None, lid_size=None, **_):
     """Pry slots, outer form, checks, files, info, preview, guide."""
     def slot(x, y, axis, z0):
         """Pocket open to the outside at the edge: a screwdriver fits in and levers against the frame."""
@@ -320,6 +358,8 @@ def _finish(p, out_dir, log, choco, FRAME, frame, anchors, core, cavity, cubes_a
     parts = [('1 Aussenform (drucken)', '1_Aussenform.stl', form)]
     parts += [('2 Rahmen PETG (drucken)', '2_Rahmen_PETG.stl', frame), ('3 Kern (drucken)', '3_Kern.stl', core.rotate((180, 0, 0)))] \
         if FRAME else [('2 Kern (drucken)', '2_Kern.stl', core.rotate((180, 0, 0)))]
+    if lid is not None:  # printed upside down: plate on the bed, the short lip bridges are no problem
+        parts.append(('4 Schiebedeckel PETG (drucken)', '4_Deckel_PETG.stl', lid.rotate((180, 0, 0))))
     for label, fn, mm in parts + [('Silikonform (Vorschau)', 'Vorschau_Silikon.stl', silicone)]:
         save_stl(on_bed(mm), f'{out_dir}/{tr(fn)}'); files[tr(label)] = tr(fn)
     filling = cubes_all.volume() / 1000
@@ -329,13 +369,16 @@ def _finish(p, out_dir, log, choco, FRAME, frame, anchors, core, cavity, cubes_a
         info.update(Mulden=len(centres), Schokolade_g=round(filling * CHOCOLATE_DENSITY), Groesse_mm=f'{2 * FR_HX:.0f} x {2 * FR_HY:.0f}')
     else:
         info.update(Eis_cm3=round(filling), Rahmen_mm=f'{2 * FR_HX:.0f} x {2 * FR_HY:.0f}', Verankerungen=len(anchors))
+        if lid is not None:
+            info.update(Deckel_mm=f'{lid_size[0]:.0f} x {lid_size[1]:.0f}')
     info.update(
                 Stifte=tr('4 Zylinderstifte {d} × {l} mm (ISO 2338 / ISO 8734). Sie sitzen {depth} mm tief in der Aussenform und ragen {lid} mm in den Deckel.',  # noqa: E501
                            d=f'{PIN_D:g}', l=pin_len, depth=f'{depth:g}',
                           lid=num(pin_len - lo_len + 4)),
                 Material=material('Silikon', silicone.volume() / 1000, SILICONE_DENSITY))
     view = [(tr('Aussenform'), form, (.55, .7, .9))] + ([(tr('Rahmen PETG'), frame, (.95, .6, .3))] if FRAME else []) \
-        + [(tr('Kern'), core.rotate((180, 0, 0)), (.7, .85, .6)), (tr('Silikon'), silicone, (.9, .5, .5))]
+        + [(tr('Kern'), core.rotate((180, 0, 0)), (.7, .85, .6)), (tr('Silikon'), silicone, (.9, .5, .5))] \
+        + ([(tr('Schiebedeckel PETG'), lid, (.3, .5, .95))] if lid is not None else [])
     fn_prev = tr('Vorschau.png')
     _preview(hmaps, infos, p['grid'], view, out_dir, fn_prev)
     files[tr('Vorschau')] = fn_prev
@@ -357,6 +400,7 @@ def mountain_rows(info):
 def _guide(p, info, out_dir, fn_prev, top):
     import guide
     f1, f2, f3 = tr('1_Aussenform.stl'), tr('2_Rahmen_PETG.stl'), tr('3_Kern.stl')
+    lid = 'Deckel_mm' in info
     fn = tr('Anleitung.pdf')
     w = info['Material']['Reserve_g']
     cubes = mountain_rows(info)
@@ -370,10 +414,11 @@ def _guide(p, info, out_dir, fn_prev, top):
                (tr('Rahmen (mm)'), info['Rahmen_mm'])] + cubes,
         parts=[(f1, tr('drucken: PETG oder PLA, ohne Stützen')), (f2, tr('drucken in PETG, flach liegend')),
                (f3, tr('drucken wie in der Datei: Platte unten, Würfel oben, ohne Stützen')),
+               ] + ([(tr('4_Deckel_PETG.stl'), tr('drucken in PETG, umgedreht (Platte unten), ohne Stützen'))] if lid else []) + [
                (tr('Metallstifte'), info['Stifte']),
                (tr('Silikon'), tr('lebensmitteltaugliches Platin-Silikon (additionsvernetzt), Shore A 20–30'))],
         material=info['Material'],
-        steps=[tr('Die drei Teile drucken (siehe oben).'),
+        steps=[tr('Die drei Teile drucken (siehe oben).') if not lid else tr('Die vier Teile drucken (siehe oben).'),
                tr('Die 4 Metallstifte in die Löcher der Aussenform drücken, notfalls mit einem Hammer vorsichtig einklopfen. '
                   'Rahmen und Kern zur Probe aufsetzen: Sie müssen leicht über die Stifte gleiten.'),
                tr('Silikon abwiegen, etwa {g} mit Reserve, und nach Anleitung des Herstellers mischen, meist 2–3 Minuten. Dabei '
@@ -388,7 +433,10 @@ def _guide(p, info, out_dir, fn_prev, top):
                tr('Entformen: Einen flachen Schraubenzieher in die Hebelschlitze zwischen Kern und Rahmen stecken und reihum ein '
                   'wenig hebeln, bis der Kern frei ist. Dann den Kern gerade nach oben abziehen.'),
                tr('Mit den Schlitzen zwischen Aussenform und Rahmen das Silikonteil samt Rahmen aus der Aussenform heben.'),
-               tr('Die kleinen Silikonzapfen der Luftlöcher abschneiden und die Form vor dem ersten Gebrauch gründlich spülen.')],
+               tr('Die kleinen Silikonzapfen der Luftlöcher abschneiden und die Form vor dem ersten Gebrauch gründlich spülen.')]
+              + ([tr('Schiebedeckel: Den Deckel an der offenen Seite (mit der Daumenmulde) auf den Rahmenrand schieben, bis er am '
+                     'geschlossenen Ende anschlägt. Die Lippen greifen unter den Rahmen. Die Mulden nur zu etwa 90 % füllen, '
+                     'denn Wasser dehnt sich beim Gefrieren aus. Der Deckel schützt vor Staub, Gerüchen und Verschütten, er dichtet nicht ab.')] if lid else []),
         tips=[tr('Für Eis nur lebensmitteltaugliches Platin-Silikon verwenden, kein Zinn-Silikon.'),
               tr('Die Aussenform nicht aus TPU drucken: Sie muss steif sein, damit die Metallstifte fest sitzen, Rahmen und Kern '
                  'genau ausgerichtet sind, die Form unter dem Gewicht des Silikons nicht ausbeult und die Hebelschlitze Gegendruck '
@@ -450,14 +498,15 @@ def _preview(hmaps, infos, g, parts, out_dir, fn_prev):
         if (inf['name'], inf['Massstab']) not in seen and len(maps) < 8:
             seen.add((inf['name'], inf['Massstab'])); maps.append((hm, inf))
     n = len(maps)
-    fig = plt.figure(figsize=(4 * max(n, 4), 9), dpi=70)
+    nc = max(n, 4, len(parts))  # columns: mountains in the top row, parts below
+    fig = plt.figure(figsize=(4 * nc, 9), dpi=70)
     for k, (hm, inf) in enumerate(maps):
-        ax = fig.add_subplot(2, max(n, 4), k + 1)
+        ax = fig.add_subplot(2, nc, k + 1)
         hs = LightSource(315, 40).hillshade(np.nan_to_num(hm), vert_exag=1, dx=g, dy=g); hs[np.isnan(hm)] = 1
         ax.imshow(hs, cmap='gray', vmin=0, vmax=1); ax.set_axis_off()
         ax.set_title(f"{inf['name'] or tr('Würfel {k}', k=k + 1)}\n{inf['Massstab']}  {inf['Ueberhoehung']}x", fontsize=11)
     for k, (title, man, col) in enumerate(parts):
-        ax = fig.add_subplot(2, 4, 5 + k, projection='3d')
+        ax = fig.add_subplot(2, nc, nc + 1 + k, projection='3d')
         mm = on_bed(man).simplify(0.3).to_mesh()
         V = np.asarray(mm.vert_properties)[:, :3]; tri = V[np.asarray(mm.tri_verts)]
         nrm = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); nrm /= np.linalg.norm(nrm, axis=1, keepdims=True) + 1e-12
@@ -476,3 +525,5 @@ if __name__ == '__main__':
     r = generate(dict(count=6, cubes=cubes, grid=0.5, label='Test'), '../ausgabe/_test_eis')
     print(r['info'])
     assert len(r['info']['Wuerfel']) == 6
+    lid, size = _lid(dict(DEFAULTS), 88.0, 88.0, 10.0, -4.76)   # sliding lid: fits around the frame, never touches it
+    assert size == (181.6, 181.6) and (lid ^ slab(rrect(88.0, 88.0, 10.0), -4.76, -2.24)).volume() < 0.01

@@ -17,6 +17,14 @@ The app has four modes: a concrete candle holder, a silicone ice cube tray, a si
 
 Every cube or praline ends at the same height. A flatter mountain gets a higher base. If the terrain is too high, the mold keeps the summit and flattens the valleys.
 
+## Contour lines on a laptop lid
+
+The contour lines of Eiger, Mönch and Jungfrau, engraved on a laptop lid. The peaks carry their names.
+
+| | |
+|---|---|
+| <img src="docs/laser-engraved-laptop.jpg" width="330" alt="A laptop lid with engraved contour lines and the peak names Eiger, Mönch and Jungfrau"> | <img src="docs/laser-engraved-contours-closeup.jpg" width="440" alt="Close-up of the engraved contour lines with the peaks Eiger, Mönch and Jungfrau"> |
+
 ## First real cast: Eiger, Mönch and Jungfrau
 
 | | | |
@@ -67,83 +75,78 @@ Yes, under the MIT license. The app runs on your PC in the browser. Only the map
 
 English and German are included. Copy `app/lang/en.json` to add another language.
 
----
+## Details
 
-*Ausführliche Beschreibung auf Deutsch:*
+### Start
 
-Gelände von überall auf der Welt als Giessform, Eiswürfelform, Schokoladenform oder Höhenlinien-SVG.
+Easiest way (no Python): download `Gelaendeformer.exe` from Releases, put it in its own folder (for example `Documents\Gelaendeformer`) and double-click it. The first start takes 10 to 20 seconds. Then the app opens in your browser.
 
-## Starten
+From source: double-click `Start.bat`. The first start sets up a Python environment, which takes a few minutes and needs Python 3.10 or newer from python.org. Then the app opens in your browser at http://127.0.0.1:8765. Build the .exe yourself with `build_exe.bat`.
 
-Am einfachsten (ohne Python): `Gelaendeformer.exe` unter Releases herunterladen, in einen eigenen Ordner legen (z. B. `Dokumente\Gelaendeformer`) und doppelklicken. Der erste Start dauert etwa 10-20 Sekunden, dann öffnet sich die App im Browser. Windows SmartScreen warnt eventuell, weil die Datei nicht signiert ist: Klicke auf „Weitere Informationen“, dann auf „Trotzdem ausführen“.
+In both cases, keep the black window open and close it to quit. The app needs an internet connection for the map and the elevation data.
 
-Aus dem Quellcode: Doppelklick auf Start.bat. Beim ersten Start wird eine Python-Umgebung eingerichtet (ein paar Minuten, braucht Python 3.10+ von python.org). Danach öffnet sich die App im Browser (http://127.0.0.1:8765). Die .exe selbst bauen: `build_exe.bat`.
+Every run has a PDF guide (`Anleitung.pdf`) with a preview, dimensions, a parts list, the amount of material and the steps from printing to demolding. Page 1 shows the picture and the dimensions. The guide starts on page 2.
 
-In beiden Fällen das schwarze Fenster offen lassen. Zum Beenden schliessen. Eine Internetverbindung wird gebraucht (Karte und Höhendaten).
+Load settings again: every run saves `einstellungen.json` (also as a download in the result). Click Load settings at the top left. It restores the mode, the area, all values, the candles, the mountains and the peaks exactly as they were.
 
-Zu jedem Durchgang gibt es eine PDF-Anleitung (`Anleitung.pdf`) mit Vorschau, Massen, Teileliste, Materialmenge und den Schritten vom Drucken bis zum Entformen. Seite 1 zeigt Bild und Masse, ab Seite 2 folgt die Anleitung.
+All results go to the folder `ausgabe/` next to the .exe or the program folder, one subfolder per run with date and time. The folder also holds `einstellungen.json` with all values used.
 
-Einstellungen wieder laden: Jeder Durchgang speichert `einstellungen.json` (auch als Download im Ergebnis). Mit „Einstellungen laden …“ links oben holst du Modus, Ausschnitt, alle Werte, Kerzen, Berge bzw. Gipfel genau so zurück.
+### Elevation data
 
-Alle Ergebnisse landen im Ordner `ausgabe/` neben der .exe bzw. Dem Programmordner, je Durchgang ein Unterordner mit Datum und Uhrzeit. Darin liegt auch `einstellungen.json` mit allen verwendeten Werten.
-
-## Höhendaten
-
-| Quelle | Gebiet | Auflösung |
+| Source | Area | Resolution |
 |---|---|---|
-| Automatisch | swisstopo in der Schweiz, sonst Copernicus | |
-| swisstopo swissALTI3D | Schweiz | 2 m |
-| Copernicus GLO-30 | weltweit | 30 m |
-| AWS Terrain Tiles | weltweit, schnell | je nach Gebiet 5-30 m |
+| Automatic | swisstopo in Switzerland, Copernicus elsewhere | |
+| swisstopo swissALTI3D | Switzerland | 2 m |
+| Copernicus GLO-30 | worldwide | 30 m |
+| AWS Terrain Tiles | worldwide, fast | 5 to 30 m, depending on the area |
 
-Heruntergeladene Daten werden in `cache/` gespeichert, der zweite Durchgang im selben Gebiet ist schnell. Fehlen Daten (z. B. Ausserhalb der Schweiz bei swisstopo), wird automatisch mit Copernicus ergänzt.
-Gipfelnamen kommen von Wikidata, als Ersatz von OpenStreetMap.
+The app stores downloaded data in `cache/`. The second run in the same area is fast. If data is missing (for example outside Switzerland with swisstopo), the app adds Copernicus data automatically. Peak names come from Wikidata, with OpenStreetMap as a fallback.
 
-## Modi
+### The four modes
 
-Kerzenhalter, einteilige Form für Beton/Zement, Gelände kopfüber am Formboden. Form (Kreis, N-Eck, Rechteck), Grösse, Massstab, Überhöhung (fix oder automatisch aus der Gesamthöhe), beliebig viele Kerzen frei platzierbar oder automatisch an flache, tiefe Stellen. Alle Kanten (Rand, Lochrand, Lochboden, Ecken) sind gerundet. Ausgabe: `Form.stl`, Vorschau des Giesslings als STL und Bild. Im Ergebnis steht, wie viel Beton bzw. Zement du brauchst (Volumen und Gewicht, auch mit 10 % Reserve).
+Candle holder: a one-piece mold for concrete or cement, with the terrain upside down at the bottom of the mold. You set the shape (circle, polygon, rectangle), the size, the scale and the vertical exaggeration (fixed, or automatic from the total height). You can place any number of candles freely, or let the app put them on flat, low spots. All edges (rim, candle hole rim, candle hole floor, corners) are rounded. The output is `Form.stl` and a preview of the cast as STL and image. The result shows how much concrete or cement you need (volume and weight, also with a 10 % reserve).
 
-Bewährt beim ersten Guss (Fotos oben): Die Form ist aus TPU 95A gedruckt. Vor dem Giessen brennt ein Sturmfeuerzeug die feinen TPU-Fäden ab. Innen kommt Glorex Formentrennmittel in die Form. Gegossen wird mit Raysin 200. Ein Massagegerät an der Form vibriert die Luftblasen heraus.
+Proven in the first cast (photos above): print the mold in TPU 95A. A storm lighter burns off the fine TPU strings before casting. Put Glorex mold release agent on the inside. Cast with Raysin 200. A massage gun held against the mold vibrates the air bubbles out.
 
-Eiswürfelform, Silikonform mit frei wählbarem Raster (Spalten × Reihen). Berge mit „+ Berg“ hinzufügen (springt auf den nächsten Gipfel), Massstab pro Berg mit dem rosa Punkt oder als Zahl. Überhöhung automatisch (passend zur Würfelhöhe) oder fix. Alle Gipfel enden auf der gleichen Höhe: Zuerst gilt die Gesamthöhe, dann der Mindest-Sockel, dann die Überhöhung (automatisch zwischen „min.“ und „max.“, oder fix). Bleibt ein flacher Berg darunter, wird sein Sockel hochgezogen. Ist das Gelände für die Höhe zu hoch, werden die tiefsten Teile flach auf den Sockel gelegt, damit der Gipfel markant bleibt. Neben dem Massstab jedes Bergs legst du fest, wie oft er in der Form vorkommt. Ausgabe: Aussenform, PETG-Rahmen und Kern (Deckel) als STL, dazu Silikon-Vorschau und Bild. Im Ergebnis steht, wie viel Silikon du brauchst (Volumen und Gewicht, auch mit 10 % Reserve und je Komponente bei 1:1).
+Ice cube tray: a silicone mold with a grid of your choice (columns x rows). Add mountains with + Mountain (it jumps to the next peak). Set the scale of each mountain with the pink dot or as a number. The vertical exaggeration is automatic (it fits the cube height) or fixed. All summits end at the same height. The total height counts first, then the minimum base, then the exaggeration (automatic between min and max, or fixed). If a flat mountain stays below, the app raises its base. If the terrain is too high for the height, the app lays the lowest parts flat on the base, so the summit stays sharp. Next to the scale of each mountain you set how often it appears in the mold. The output is the outer mold, the PETG frame and the core (lid) as STL, with a silicone preview and an image. The result shows how much silicone you need (volume and weight, with a 10 % reserve, and per component for a 1:1 mix).
 
-- Ausgerichtet wird mit 4 Metall-Zylinderstiften (Standard 4 × 20 mm, ISO 2338 / ISO 8734): Sie sitzen fest in Sacklöchern der Aussenform und gehen mit etwas Spiel durch Rahmen und Deckel. Die nötige Länge steht in `einstellungen.json`.
-- Silikon haftet nicht an PETG. Der Rahmen hält deshalb über viele Löcher, die oben und unten angesenkt sind: Das Silikon fliesst hinein und bildet Nieten mit Köpfen auf beiden Seiten. Die Löcher sitzen über die ganze Fläche im Silikon verteilt, auch rundum am Rand und in den Ecken.
-- Der Deckel ist 7 mm dick. Zum Entformen gibt es an jeder Seite zwei Hebelschlitze für einen flachen Schraubenzieher, je einen zwischen Deckel und Rahmen und zwischen Aussenform und Rahmen. Reihum ein wenig hebeln statt an einer Ecke.
-- Einstellbar unter „Form-Details“: Silikonrand aussen, Eckenradius der Silikonplatte, Durchmesser der Metallstifte und die Gravur im Rahmen.
+- Alignment uses 4 metal dowel pins (default 4 x 20 mm, ISO 2338 and ISO 8734). They sit tight in blind holes of the outer mold and pass with some play through the frame and the lid. The needed length is in `einstellungen.json`.
+- Silicone doesn't stick to PETG. So the frame holds through many holes with countersinks at the top and bottom. The silicone flows in and forms rivets with heads on both sides. The holes are spread over the whole area in the silicone, also around the edge and in the corners.
+- The lid is 7 mm thick. For demolding, each side has two pry slots for a flat screwdriver, one between lid and frame and one between outer mold and frame. Pry a little all around instead of at one corner.
+- You can set these under Mold details: the outer silicone rim, the corner radius of the silicone plate, the diameter of the metal pins and the engraving in the frame.
 
-Schokolade, Silikonform für Pralinen mit kleinen Bergen, ohne Rahmen im Silikon. Mulden rund oder als N-Eck, Raster frei wählbar (Spalten × Reihen). Gedruckt werden nur Aussenform und Kern. Metallstifte, Hebelschlitze, gleiche Gipfelhöhe und Silikonmenge wie bei der Eiswürfelform. Im Ergebnis steht auch, wie viel Schokolade eine Füllung braucht.
+Chocolate: a silicone mold for pralines with small mountains, without a frame in the silicone. The cavities are round or polygons, and the grid is yours to choose (columns x rows). You print only the outer mold and the core. Metal pins, pry slots, equal summit height and silicone amount work as in the ice cube tray. The result also shows how much chocolate one fill needs.
 
-Höhenlinien, SVG in Millimetern für LightBurn, Layer nach Farbe: Linien schwarz, Hauptlinien blau, Beschriftung magenta, Gipfel rot, Umriss grün. Offen (Linien) oder geschlossen (jede Linie als Kontur mit wählbarer Breite). Abstand in Meter oder Fuss, Hauptlinien, Beschriftung in Meter/Fuss/keine, Gipfel mit oder ohne Höhe, Gipfel in der Tabelle an- und abwählen. Zusätzlich eine 16-bit-Höhenkarte als PNG.
+Contour lines: an SVG in millimetres for LightBurn, with layers by colour. Lines are black, index lines blue, labels magenta, peaks red and the outline green. The lines are open (lines) or closed (each line as a contour with a width you set). You set the interval in metres or feet, the index lines, the labels (metres, feet or none), and peaks with or without height. You select peaks in the table. You also get a 16-bit height map as PNG.
 
-## Sprache und Darstellung
+### Language and look
 
-Oben links wählst du die Sprache (Deutsch oder Englisch) und die Darstellung (wie Windows, hell oder dunkel). Beides wird gespeichert. Auch Meldungen, Dateinamen und Vorschaubilder erscheinen in der gewählten Sprache.
+At the top left, you choose the language (German or English) and the look (like Windows, light or dark). The app saves both. Messages, file names and preview images also use the chosen language.
 
-Weitere Sprache hinzufügen: `app/lang/en.json` kopieren, zum Beispiel als `fr.json`, bei `"_name"` den Namen der Sprache eintragen und rechts alle Texte übersetzen. Links stehen die deutschen Originaltexte, die nicht verändert werden dürfen. Platzhalter wie `{n}` bleiben stehen. Die neue Sprache erscheint danach automatisch in der Auswahl. Bei der .exe legst du die Datei in einen Ordner `lang` neben die .exe.
+To add a language, copy `app/lang/en.json`, for example as `fr.json`. Enter the name of the language at `"_name"` and translate all texts on the right. The German original texts on the left must stay as they are. Placeholders such as `{n}` stay. The new language then appears in the list. For the .exe, put the file in a folder `lang` next to the .exe.
 
-## Bedienung auf der Karte
+### Use the map
 
-- Klick auf die Karte: Mitte setzen (Eiswürfel: aktiven Berg verschieben)
-- Rosa Punkt am Rand ziehen: Grösse auf der Karte bzw. Massstab ändern
-- Blaue Punkte: Kerzen verschieben
-- Suche oben: Ort oder Berg finden
-- Ebenen-Knopf oben rechts: OpenTopoMap, OpenStreetMap, swisstopo Karte oder Luftbild
+- Click on the map to set the centre (ice cube tray: moves the active mountain).
+- Drag the pink dot at the edge to change the size on the map or the scale.
+- Drag the blue dots to move candles.
+- Use the search at the top to find a place or a mountain.
+- The layer button at the top right switches between OpenTopoMap, OpenStreetMap, swisstopo map or aerial photo.
 
-Die Einstellungen werden im Browser gespeichert und beim nächsten Start wiederhergestellt.
+The app saves the settings in the browser and restores them at the next start.
 
-## Lizenz und Quellen
+## License and sources
 
-Der Programmcode steht unter der [MIT-Lizenz](LICENSE).
+The program code is under the [MIT License](LICENSE).
 
-Die Daten, die das Programm lädt, gehören den jeweiligen Anbietern. Bitte bei veröffentlichten Ergebnissen angeben:
+The data that the program downloads belongs to the providers. Please credit them when you publish results:
 
-- Höhendaten Schweiz: © swisstopo (swissALTI3D), [freie Geodaten des Bundes](https://www.swisstopo.admin.ch/de/nutzungsbedingungen-kostenlose-geodaten-und-geodienste)
-- Höhendaten weltweit: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 und © Airbus Defence and Space GmbH 2014-2018, bereitgestellt im Rahmen des Copernicus-Programms
-- AWS Terrain Tiles: Mapzen / Tilezen und die dort genannten Quellen (SRTM, GMTED, ETOPO1 u. A.)
-- Gipfelnamen: [Wikidata](https://www.wikidata.org) (CC0) und © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende (ODbL)
-- Hintergrundkarten: © OpenStreetMap-Mitwirkende, © OpenTopoMap (CC-BY-SA), © swisstopo
+- Elevation data for Switzerland: © swisstopo (swissALTI3D), [open government data](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices)
+- Elevation data worldwide: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under the Copernicus programme
+- AWS Terrain Tiles: Mapzen, Tilezen and the sources named there (SRTM, GMTED, ETOPO1 and others)
+- Peak names: [Wikidata](https://www.wikidata.org) (CC0) and © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL)
+- Background maps: © OpenStreetMap contributors, © OpenTopoMap (CC-BY-SA), © swisstopo
 
-Verwendete Bibliotheken (alle mit freien Lizenzen): numpy, scipy, rasterio/GDAL, pyproj/PROJ, manifold3d, shapely, matplotlib, Pillow, Flask, requests, Leaflet.
+The program uses these libraries (all with free licenses): numpy, scipy, rasterio/GDAL, pyproj/PROJ, manifold3d, shapely, matplotlib, Pillow, Flask, requests and Leaflet.
 
 <sub>Keywords: terrain mold, mountain mold, elevation data to STL, DEM to 3D print, topographic ice cube tray, chocolate mold, concrete candle holder, silicone mold, TPU mold, contour lines SVG, LightBurn, swisstopo, Copernicus DEM, Matterhorn, Mount Fuji, Python, Flask.</sub>

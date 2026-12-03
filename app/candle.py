@@ -229,6 +229,8 @@ def _preview(T, H, inside, poly, holes, info, out_dir, fn_prev):
 if __name__ == '__main__':
     # self-check: reproduce the Eiger/Mönch/Jungfrau holder (coarse) with one auto-placed candle
     p = dict(lon=7.9963, lat=46.5655, grid=0.8, candles=[dict(d=40, depth=15)])
+    _, T, inside = _setup({**DEFAULTS, **p}, 1.0, print)
+    assert T.edge_dist(inside)[~inside].max() < 0   # the rim fillet needs the distance outside the outline too
     p['candles'] = auto_place(p)
     print(p['candles'])
     r = generate(p, '../ausgabe/_test_kerze')

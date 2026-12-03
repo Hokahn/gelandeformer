@@ -74,8 +74,8 @@ class Terrain:
         return Path(poly).contains_points(np.c_[self.X.ravel(), self.Y.ravel()]).reshape(self.X.shape)
 
     def edge_dist(self, inside):
-        """Distance (mm) of every inside point to the outline."""
-        return ndimage.distance_transform_edt(inside) * self.g
+        """Signed distance (mm) to the outline, negative outside: the drafted walls reach beyond the outline."""
+        return (ndimage.distance_transform_edt(inside) - ndimage.distance_transform_edt(~inside)) * self.g
 
 
 def quarter_drop(d, rho):

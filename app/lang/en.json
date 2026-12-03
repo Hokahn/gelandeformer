@@ -306,8 +306,12 @@
  "Spareinsatz (drucken)": "Saver insert (print)",
  "Für einen Spareinsatz ist die Form zu flach oder zu klein. Wandstärke verringern oder Sockel erhöhen.": "The shape is too flat or too small for a saver insert. Reduce the wall or raise the base.",
  "drucken: PETG (hitzefester) oder PLA, flache Seite unten, ohne Stützen, 2 Wände, 5 % Füllung. Er bleibt im Giessling.": "print: PETG (takes more heat) or PLA, flat side down, no supports, 2 walls, 5 % infill. It stays in the cast.",
- "Gipssparmodus: Die Form nur etwa zur Hälfte füllen. Den Einsatz mit der flachen Seite nach oben eindrücken, bis die drei Arme in den Kerben des Formrands liegen. Bei Bedarf nachfüllen. Ein Brett darauflegen und mit etwa {g} beschweren, sonst schwimmt der Einsatz auf.": "Plaster saver: fill the mold only about half. Push the insert in, flat side up, until the three arms lie in the notches of the mold rim. Top up if needed. Put a board on it and weigh it down with about {g}, otherwise the insert floats up.",
  "mit Spareinsatz": "with the insert",
  "ohne Spareinsatz": "without the insert",
- "Ohne Spareinsatz": "Without the insert"
+ "Ohne Spareinsatz": "Without the insert",
+ "Gipsdecke unter dem Einsatz": "Plaster cover below the insert",
+ "Halter.stl": "Holder.stl",
+ "Halter für den Einsatz (drucken)": "Holder for the insert (print)",
+ "drucken: Stifte nach oben, ohne Stützen. Er wird nach dem Abbinden wieder abgezogen.": "print with the pins up, no supports. You pull it off after the plaster has set.",
+ "Gipssparmodus: Den Einsatz mit der flachen Seite auf die drei Stifte des Halters stecken. Die Form etwa zur Hälfte füllen, den Einsatz eintauchen und den Halter auf den Formrand legen. Bis zum Rand nachfüllen. Den Halter mit etwa {g} beschweren, sonst schwimmt der Einsatz auf. Nach dem Abbinden den Halter gerade abziehen und die drei Löcher zuspachteln.": "Plaster saver: put the insert with its flat side on the three pins of the holder. Fill the mold about half, dip the insert in and lay the holder on the mold rim. Top up to the rim. Weigh the holder down with about {g}, otherwise the insert floats up. After setting, pull the holder straight off and fill the three holes."
 }

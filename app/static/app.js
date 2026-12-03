@@ -112,6 +112,7 @@ const F = {
       { key: 'floor', label: 'Boden unter höchstem Gipfel', type: 'num', step: 0.5, unit: 'mm' },
       { key: 'core', label: 'Gipssparmodus (Einsatz drucken)', type: 'check' },
       { key: 'core_wall', label: 'Gipswand um den Einsatz', type: 'num', step: 0.5, min: 1, unit: 'mm', show: p => p.core },
+      { key: 'core_sink', label: 'Gipsdecke unter dem Einsatz', type: 'num', step: 0.5, min: 1, unit: 'mm', show: p => p.core },
       { key: 'pad_rim', label: 'Flacher Rand um die Kerze', type: 'num', step: 0.5, min: 0, unit: 'mm' },
       { key: 'blend', label: 'Breite des Übergangs', type: 'num', step: 0.5, min: 0.5, unit: 'mm' },
       { key: 'grid', label: 'Auflösung', type: 'num', step: 0.05, unit: 'mm' },

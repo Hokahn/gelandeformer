@@ -2,7 +2,7 @@
 import os, json
 import numpy as np
 import manifold3d as m3
-from scipy import signal
+from scipy import signal, ndimage
 import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.colors import LightSource
@@ -10,13 +10,14 @@ from matplotlib.colors import LightSource
 from i18n import tr, num, weight
 from common import save_settings
 from common import (outline_mm, half_extent, cross_section, drafted_prism, Terrain, quarter_drop,
-                    heightfield, save_stl, on_bed, hole_solid)
+                    heightfield, save_stl, on_bed, hole_solid, SEG)
 
 DEFAULTS = dict(
     lon=7.996, lat=46.565, shape='circle', n=6, rot=0.0, size_w=160.0, size_h=120.0,
     scale_den=56250.0, exag_mode='fixed', exag=1.25, total_h=70.0, base=10.0,
     candles=[], fillet=2.0, draft=1.5, wall=3.0, floor=2.0, grid=0.2, source='auto',
     pad_rim=5.0, blend=8.0, min_bottom=8.0,
+    core=False, core_wall=5.0,  # plaster saver: printed insert that stays in the cast
 )
 
 
@@ -66,6 +67,43 @@ def auto_place(p, log=print):
         lon, lat = T.mm_to_ll(px, py)
         out.append({**c, 'lon': lon, 'lat': lat})
     return out
+
+
+ARM_W, ARM_T, ARM_PLAY = 6.0, 1.5, 0.2  # arms of the insert, resting in notches of the mold rim
+
+
+def _core(p, T, inside, H, cs, holes, Hmax, L, tan):
+    """Plaster saver: a rough printed insert that stays in the cast, at least `core_wall` inside every surface.
+    Returns (insert, arm notches), both in cast coordinates (flat face at z=0)."""
+    w, coarse = max(1.0, float(p['core_wall'])), 3.0
+    S = np.where(inside, H, 0.0)
+    for px, py, h_pad, d, depth, rp in holes:  # stay clear of the candle: PLA softens at about 60 °C
+        far = max(w, 10.0)
+        S = np.where(rp <= (d + 0.6) / 2 + p['fillet'] + far - w, np.minimum(S, h_pad - depth - (far - w)), S)
+    # each node is the lowest value around its whole cell, so the straight faces between nodes never come closer than w
+    k = max(1, int(round(coarse / T.g)))
+    Z = ndimage.minimum_filter(S, size=2 * int(np.ceil((w + coarse) / T.g)) + 1, mode='constant') - w
+    Z, X, Y = Z[::k, ::k], T.X[::k, ::k], T.Y[::k, ::k]
+    Z = np.where(Z < 2.5, -1.0, Z)  # thinner than 2.5 mm saves nothing
+    prism = m3.Manifold.extrude(cs.offset(-w, m3.JoinType.Round, circular_segments=64), Hmax + 2)
+    core = heightfield(X, Y, Z, -2.0) ^ prism
+    # vertical holes let the air out; the plaster in them ties the shell to the base
+    x0, y0, _, x1, y1, _ = core.bounding_box() if not core.is_empty() else (0, 0, 0, 0, 0, 0)
+    vent = [m3.Manifold.cylinder(Hmax + 4, 2.75, 2.75, 16).translate((x, y, -2))
+            for x in np.arange(x0 + 12, x1 - 6, 25) for y in np.arange(y0 + 12, y1 - 6, 25)]
+    if vent:
+        core = core - m3.Manifold.batch_boolean(vent, m3.OpType.Add)
+    parts = [m for m in core.decompose() if m.volume() > 500]
+    if not parts:
+        raise ValueError(tr('Für einen Spareinsatz ist die Form zu flach oder zu klein. Wandstärke verringern oder Sockel erhöhen.'))
+    core = max(parts, key=lambda m: m.volume())  # shortcut: only the largest piece; add more arms if several are ever needed
+    x0, y0, _, x1, y1, _ = core.bounding_box()
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    outer = m3.Manifold.extrude(cs.offset(p['wall'] + (L + 1) * tan, m3.JoinType.Round, circular_segments=SEG), 10).translate((0, 0, -5))
+    bar = lambda a, wid, z0, z1: m3.Manifold.cube((600, wid, z1 - z0)).translate((0, -wid / 2, z0)).rotate((0, 0, a)).translate((cx, cy, 0))
+    arms = m3.Manifold.batch_boolean([bar(a, ARM_W, 0, ARM_T) ^ outer for a in (90, 210, 330)], m3.OpType.Add)
+    notch = m3.Manifold.batch_boolean([bar(a, ARM_W + 2 * ARM_PLAY, -1, ARM_T + ARM_PLAY) ^ outer for a in (90, 210, 330)], m3.OpType.Add)
+    return core + arms, notch
 
 
 def generate(p, out_dir, log=print):
@@ -123,6 +161,10 @@ def generate(p, out_dir, log=print):
     inv = concrete.rotate((180, 0, 0)).translate((0, 0, L))
     outer = drafted_prism(cs, 0, L, p['wall'], p['wall'] + (L + 1) * tan)
     mold = outer - inv
+    core = None
+    if p['core']:
+        core, notch = _core(p, T, inside, H, cs, holes, Hmax, L, tan)
+        mold = mold - notch.rotate((180, 0, 0)).translate((0, 0, L))
     if mold.status() != m3.Error.NoError or mold.volume() <= 0:
         raise RuntimeError(tr('Geometriefehler: {s}', s=mold.status()))
 
@@ -132,13 +174,20 @@ def generate(p, out_dir, log=print):
     save_stl(mold, f'{out_dir}/{fn_mold}'); files[tr('Form (drucken)')] = fn_mold
     save_stl(on_bed(concrete), f'{out_dir}/{fn_cast}'); files[tr('Giessling (Vorschau)')] = fn_cast
 
-    vol = concrete.volume() / 1000
+    full = concrete.volume() / 1000
+    vol = full if core is None else (concrete - core).volume() / 1000
+    if core is not None:
+        fn_core = tr('Einsatz.stl')
+        save_stl(on_bed(core), f'{out_dir}/{fn_core}'); files[tr('Spareinsatz (drucken)')] = fn_core
     info = dict(Massstab=f"1:{p['scale_den']:.0f}", Ueberhoehung=round(sv / T.s, 2), Hoehe_mm=round(Hmax, 1),
                 Formhoehe_mm=round(L, 1), Gelaende_m=f'{lo:.0f}–{hi:.0f}', Volumen_cm3=round(vol),
                 Gewicht_Beton_kg=round(vol * CONCRETE_DENSITY / 1000, 2), Kerzen=len(holes),
                 Material=material('Beton', vol, CONCRETE_DENSITY))
     if lift > 0:
         info['Angehoben_mm'] = round(lift, 1)
+    if core is not None:
+        # buoyancy in wet plaster (about 1.8 g/cm³) minus the weight of the hollow print
+        info.update(Gespart_cm3=round(full - vol), Beschweren_g=int(round(core.volume() / 1000 * 1.6, -1)) + 50)
     _preview(T, H, inside, poly, holes, info, out_dir, fn_prev)
     files[tr('Vorschau')] = fn_prev
     files[tr('Anleitung (PDF)')] = _guide(p, info, holes, out_dir, fn_mold, fn_prev)
@@ -161,6 +210,7 @@ def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
     size = f"{p['size_w']:g} × {p['size_h']:g} mm" if p['shape'] == 'rect' else f"Ø {p['size_w']:g} mm"
     fn = tr('Anleitung.pdf')
     w = info['Material']['Reserve_g']
+    saver = 'Beschweren_g' in info
     guide.write(
         f'{out_dir}/{fn}', f"{tr('Kerzenhalter')} – {tr('Anleitung')}",
         tr('Einteilige Giessform für einen Kerzenhalter aus Beton oder Zement. Das Gelände liegt kopfüber am Formboden.'),
@@ -169,7 +219,8 @@ def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
                (tr('Gelände'), f"{info['Gelaende_m']} m"), (tr('Höhe Giessling'), f"{num(info['Hoehe_mm'])} mm"),
                (tr('Formhöhe'), f"{num(info['Formhoehe_mm'])} mm")]
               + [(tr('Kerze {n}', n=i + 1), tr('Loch Ø {d} mm, {t} mm tief', d=num(h[3]), t=num(h[4]))) for i, h in enumerate(holes)],
-        parts=[(fn_mold, tr('drucken: PETG oder PLA, Öffnung nach oben, ohne Stützen. Oder TPU (95A): Die biegsame Form lässt sich leichter vom Beton lösen.'))],
+        parts=[(fn_mold, tr('drucken: PETG oder PLA, Öffnung nach oben, ohne Stützen. Oder TPU (95A): Die biegsame Form lässt sich leichter vom Beton lösen.'))]
+              + ([(tr('Einsatz.stl'), tr('drucken: PETG (hitzefester) oder PLA, flache Seite unten, ohne Stützen, 2 Wände, 5 % Füllung. Er bleibt im Giessling.'))] if saver else []),
         material=info['Material'],
         steps=[tr('Die Form ({f}) drucken: PETG oder PLA, mit der Öffnung nach oben, ohne Stützen. 3–4 Wände und 15–20 % Füllung '
                   'reichen; eine Schichthöhe von 0,12–0,16 mm zeigt das Gelände feiner.', f=fn_mold),
@@ -182,6 +233,8 @@ def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
                   g=weight(w)),
                tr('Die Form auf eine ebene Unterlage stellen und langsam bis zum Rand füllen. Dann ein bis zwei Minuten ein '
                   'Massagegerät seitlich an die Form halten (oder kräftig an die Form klopfen), damit die Luftblasen aufsteigen.'),
+               *([tr('Gipssparmodus: Die Form nur etwa zur Hälfte füllen. Den Einsatz mit der flachen Seite nach oben eindrücken, bis die drei Arme in den Kerben des Formrands liegen. '
+                     'Bei Bedarf nachfüllen. Ein Brett darauflegen und mit etwa {g} beschweren, sonst schwimmt der Einsatz auf.', g=weight(info['Beschweren_g']))] if saver else []),
                tr('Abgedeckt mindestens 24 Stunden aushärten lassen, oder so lange, wie es auf der Packung steht.'),
                tr('Entformen: Die Wände der Form leicht nach aussen biegen und den Giessling herausdrücken. Die Entformschräge '
                   'hilft dabei.'),
@@ -236,6 +289,9 @@ if __name__ == '__main__':
     r = generate(p, '../ausgabe/_test_kerze')
     print(r['info'])
     assert r['info']['Hoehe_mm'] > 40
+    # plaster saver: the insert lies inside the cast and saves material
+    saved = generate(dict(p, core=True), '../ausgabe/_test_kerze')
+    assert saved['info']['Gespart_cm3'] > 50 and saved['info']['Volumen_cm3'] < r['info']['Volumen_cm3']
     # a hole deeper than the terrain is high raises everything by the same amount
     deep = generate(dict(p, candles=[dict(p['candles'][0], depth=40)]), '../ausgabe/_test_kerze')
     assert deep['info']['Angehoben_mm'] > 0 and deep['info']['Hoehe_mm'] > r['info']['Hoehe_mm']

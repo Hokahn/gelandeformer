@@ -297,5 +297,14 @@
  "Stifte: Tiefe in der Aussenform": "Pins: depth in the outer mold",
  "Stifte: Zugabe Presssitz": "Pins: press fit allowance",
  "Stifte: Spiel beim Aufsetzen": "Pins: sliding clearance",
- "Gravurtiefe": "Engraving depth"
+ "Gravurtiefe": "Engraving depth",
+ "Gipssparmodus (Einsatz drucken)": "Plaster saver (print an insert)",
+ "Gipswand um den Einsatz": "Plaster wall around the insert",
+ "Gespart (cm³)": "Saved (cm³)",
+ "Beschweren (g)": "Weigh down with (g)",
+ "Einsatz.stl": "Insert.stl",
+ "Spareinsatz (drucken)": "Saver insert (print)",
+ "Für einen Spareinsatz ist die Form zu flach oder zu klein. Wandstärke verringern oder Sockel erhöhen.": "The shape is too flat or too small for a saver insert. Reduce the wall or raise the base.",
+ "drucken: PETG (hitzefester) oder PLA, flache Seite unten, ohne Stützen, 2 Wände, 5 % Füllung. Er bleibt im Giessling.": "print: PETG (takes more heat) or PLA, flat side down, no supports, 2 walls, 5 % infill. It stays in the cast.",
+ "Gipssparmodus: Die Form nur etwa zur Hälfte füllen. Den Einsatz mit der flachen Seite nach oben eindrücken, bis die drei Arme in den Kerben des Formrands liegen. Bei Bedarf nachfüllen. Ein Brett darauflegen und mit etwa {g} beschweren, sonst schwimmt der Einsatz auf.": "Plaster saver: fill the mold only about half. Push the insert in, flat side up, until the three arms lie in the notches of the mold rim. Top up if needed. Put a board on it and weigh it down with about {g}, otherwise the insert floats up."
 }

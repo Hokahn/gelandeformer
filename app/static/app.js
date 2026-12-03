@@ -110,6 +110,8 @@ const F = {
       { key: 'draft', label: 'Entformschräge', type: 'num', step: 0.5, unit: '°' },
       { key: 'wall', label: 'Wandstärke Form', type: 'num', step: 0.5, unit: 'mm' },
       { key: 'floor', label: 'Boden unter höchstem Gipfel', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'core', label: 'Gipssparmodus (Einsatz drucken)', type: 'check' },
+      { key: 'core_wall', label: 'Gipswand um den Einsatz', type: 'num', step: 0.5, min: 1, unit: 'mm', show: p => p.core },
       { key: 'pad_rim', label: 'Flacher Rand um die Kerze', type: 'num', step: 0.5, min: 0, unit: 'mm' },
       { key: 'blend', label: 'Breite des Übergangs', type: 'num', step: 0.5, min: 0.5, unit: 'mm' },
       { key: 'grid', label: 'Auflösung', type: 'num', step: 0.05, unit: 'mm' },
@@ -502,7 +504,7 @@ $('#go').onclick = async () => {
 let lastFolder = null;
 // labels of the result values (keys as in einstellungen.json); material values get their own box
 const INFO = {
-  Massstab: 'Massstab', Ueberhoehung: 'Überhöhung', Hoehe_mm: 'Höhe (mm)', Formhoehe_mm: 'Formhöhe (mm)', Angehoben_mm: 'Angehoben (mm)', Gelaende_m: 'Gelände (m)',
+  Massstab: 'Massstab', Ueberhoehung: 'Überhöhung', Hoehe_mm: 'Höhe (mm)', Formhoehe_mm: 'Formhöhe (mm)', Angehoben_mm: 'Angehoben (mm)', Gespart_cm3: 'Gespart (cm³)', Beschweren_g: 'Beschweren (g)', Gelaende_m: 'Gelände (m)',
   Kerzen: 'Kerzen', Becher_tiefe_mm: 'Bechertiefe (mm)', Wand_unten_mm: 'Wand unten (mm)', Eis_cm3: 'Eis (cm³)',
   Rahmen_mm: 'Rahmen (mm)', Verankerungen: 'Verankerungen', Mulden: 'Mulden', Schokolade_g: 'Schokolade (g)', Stifte: 'Stifte', Groesse_mm: 'Grösse (mm)', Linien: 'Linien', Gipfel: 'Gipfel',
 };

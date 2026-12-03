@@ -515,7 +515,8 @@ function materialHTML(m) {
   const w = g => g >= 1000 ? nf(g / 1000, 2) + ' kg' : nf(g) + ' g';
   const sil = m.Art === 'Silikon';
   return `<div class="material"><b>${sil ? t('Benötigtes Silikon') : t('Benötigter Beton / Zement')}</b>
-    <div>${t('{v} cm³ ≈ {w}', { v: nf(m.cm3), w: w(m.g) })}</div>
+    <div>${t('{v} cm³ ≈ {w}', { v: nf(m.cm3), w: w(m.g) })}${m.Ohne_cm3 ? ' ' + t('mit Spareinsatz') : ''}</div>
+    ${m.Ohne_cm3 ? `<div>${t('{v} cm³ ≈ {w}', { v: nf(m.Ohne_cm3), w: w(m.Ohne_g) })} ${t('ohne Spareinsatz')}</div>` : ''}
     <div><b>${t('mit 10 % Reserve: {v} cm³ ≈ {w}', { v: nf(m.Reserve_cm3), w: w(m.Reserve_g) })}</b></div>
     <div class="hint">${sil ? t('Gewicht bei {d} g/cm³. Bei Mischverhältnis 1:1 je {h} Komponente A und B, sonst laut Hersteller.', { d: nf(m.Dichte, 1), h: w(m.Reserve_g / 2) })
       : t('Gewicht bei {d} g/cm³, angemischt.', { d: nf(m.Dichte, 1) })}</div></div>`;

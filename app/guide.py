@@ -88,6 +88,8 @@ def write(path, title, intro, preview, facts, material=None, steps=(), tips=(), 
             w = weight
             rows = [(tr('Volumen'), f"{material['cm3']} cm³ ≈ {w(material['g'])}"),
                     (tr('Mit 10 % Reserve'), f"{material['Reserve_cm3']} cm³ ≈ {w(material['Reserve_g'])}")]
+            if 'Ohne_cm3' in material:
+                rows.append((tr('Ohne Spareinsatz'), f"{material['Ohne_cm3']} cm³ ≈ {w(material['Ohne_g'])}"))
             if material['Art'] == 'Silikon':
                 rows.append((tr('Bei Mischverhältnis 1:1'), tr('je {h} Komponente A und B', h=w(material['Reserve_g'] / 2))))
             rows.append((tr('Gerechnet mit'), tr('{d} g/cm³ (Dichte); andere Mischungen weichen etwas ab', d=num(material['Dichte']))))

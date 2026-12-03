@@ -159,7 +159,8 @@ def generate(p, out_dir, log=print):
     # mold: concrete upside down (rotation about x keeps it readable after demolding), wall top = fill level
     L = p['floor'] + Hmax
     inv = concrete.rotate((180, 0, 0)).translate((0, 0, L))
-    outer = drafted_prism(cs, 0, L, p['wall'], p['wall'] + (L + 1) * tan)
+    # the cast is turned over about x, which mirrors its outline in y: the wall must be mirrored too (odd n-gons, rotation)
+    outer = drafted_prism(cs.mirror((0, 1)), 0, L, p['wall'], p['wall'] + (L + 1) * tan)
     mold = outer - inv
     core = None
     if p['core']:
@@ -174,8 +175,9 @@ def generate(p, out_dir, log=print):
     save_stl(mold, f'{out_dir}/{fn_mold}'); files[tr('Form (drucken)')] = fn_mold
     save_stl(on_bed(concrete), f'{out_dir}/{fn_cast}'); files[tr('Giessling (Vorschau)')] = fn_cast
 
-    full = concrete.volume() / 1000
-    vol = full if core is None else (concrete - core).volume() / 1000
+    cast = concrete.trim_by_plane((0, 0, 1), 0)  # below z=0 is above the fill level, it only opens the mold
+    full = cast.volume() / 1000
+    vol = full if core is None else (cast - core).volume() / 1000
     if core is not None:
         fn_core = tr('Einsatz.stl')
         save_stl(on_bed(core), f'{out_dir}/{fn_core}'); files[tr('Spareinsatz (drucken)')] = fn_core
@@ -183,6 +185,8 @@ def generate(p, out_dir, log=print):
                 Formhoehe_mm=round(L, 1), Gelaende_m=f'{lo:.0f}–{hi:.0f}', Volumen_cm3=round(vol),
                 Gewicht_Beton_kg=round(vol * CONCRETE_DENSITY / 1000, 2), Kerzen=len(holes),
                 Material=material('Beton', vol, CONCRETE_DENSITY))
+    if core is not None:  # shown next to the amount with the insert
+        info['Material'].update(Ohne_cm3=round(full), Ohne_g=round(full * CONCRETE_DENSITY))
     if lift > 0:
         info['Angehoben_mm'] = round(lift, 1)
     if core is not None:
@@ -289,6 +293,10 @@ if __name__ == '__main__':
     r = generate(p, '../ausgabe/_test_kerze')
     print(r['info'])
     assert r['info']['Hoehe_mm'] > 40
+    # an outline without mirror symmetry keeps its wall: the cavity (mirrored cast) lies inside the outer prism
+    cs = cross_section(outline_mm('ngon', 90, None, 7, 0), 2.0)
+    cast_top = drafted_prism(cs, 0, 10, 0, 0).rotate((180, 0, 0)).translate((0, 0, 10))
+    assert (cast_top - drafted_prism(cs.mirror((0, 1)), 0, 10, 2, 2)).volume() < 1
     # plaster saver: the insert lies inside the cast and saves material
     saved = generate(dict(p, core=True), '../ausgabe/_test_kerze')
     assert saved['info']['Gespart_cm3'] > 50 and saved['info']['Volumen_cm3'] < r['info']['Volumen_cm3']

@@ -103,6 +103,7 @@ const F = {
       { key: 'exag', label: 'Überhöhungsfaktor', type: 'num', step: 0.05, unit: '×', disabled: p => p.exag_mode === 'auto' },
       { key: 'total_h', label: 'Gesamthöhe', type: 'num', unit: 'mm', disabled: p => p.exag_mode !== 'auto' },
       { key: 'base', label: 'Sockel unter tiefstem Punkt', type: 'num', unit: 'mm' },
+      { key: 'min_bottom', label: 'Beton unter dem Kerzenloch', type: 'num', step: 0.5, min: 1, unit: 'mm' },
     ]],
     ['Form-Details', [
       { key: 'fillet', label: 'Rundungen', type: 'num', step: 0.5, unit: 'mm' },
@@ -472,7 +473,7 @@ $('#go').onclick = async () => {
 let lastFolder = null;
 // labels of the result values (keys as in einstellungen.json); material values get their own box
 const INFO = {
-  Massstab: 'Massstab', Ueberhoehung: 'Überhöhung', Hoehe_mm: 'Höhe (mm)', Formhoehe_mm: 'Formhöhe (mm)', Gelaende_m: 'Gelände (m)',
+  Massstab: 'Massstab', Ueberhoehung: 'Überhöhung', Hoehe_mm: 'Höhe (mm)', Formhoehe_mm: 'Formhöhe (mm)', Angehoben_mm: 'Angehoben (mm)', Gelaende_m: 'Gelände (m)',
   Kerzen: 'Kerzen', Becher_tiefe_mm: 'Bechertiefe (mm)', Wand_unten_mm: 'Wand unten (mm)', Eis_cm3: 'Eis (cm³)',
   Rahmen_mm: 'Rahmen (mm)', Verankerungen: 'Verankerungen', Mulden: 'Mulden', Schokolade_g: 'Schokolade (g)', Stifte: 'Stifte', Groesse_mm: 'Grösse (mm)', Linien: 'Linien', Gipfel: 'Gipfel',
 };

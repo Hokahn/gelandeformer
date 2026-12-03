@@ -77,6 +77,16 @@ def generate(p, out_dir, log=print):
     H, lo, hi, sv = _surface(p, T, inside)
 
     # candle pads: flatten, blend, keep enough concrete under each hole
+    # where the terrain is lower than hole depth + concrete below it, raise the whole surface instead of building a collar
+    lift = 0.0
+    for c in p['candles']:
+        px, py = T.ll_to_mm(c['lon'], c['lat'])
+        pad = np.hypot(T.X - px, T.Y - py) <= c['d'] / 2 + p['pad_rim']
+        if (pad & inside).any():  # a candle outside the outline is reported below
+            lift = max(lift, c['depth'] + p['min_bottom'] - float(np.median(H[pad])))
+    if lift > 0:
+        H = H + lift
+        log(tr('Gelände um {d} mm angehoben, damit unter jedem Kerzenloch {b} mm Beton bleiben.', d=f'{lift:.1f}', b=f"{p['min_bottom']:g}"))
     holes = []
     for c in p['candles']:
         px, py = T.ll_to_mm(c['lon'], c['lat'])
@@ -127,6 +137,8 @@ def generate(p, out_dir, log=print):
                 Formhoehe_mm=round(L, 1), Gelaende_m=f'{lo:.0f}–{hi:.0f}', Volumen_cm3=round(vol),
                 Gewicht_Beton_kg=round(vol * CONCRETE_DENSITY / 1000, 2), Kerzen=len(holes),
                 Material=material('Beton', vol, CONCRETE_DENSITY))
+    if lift > 0:
+        info['Angehoben_mm'] = round(lift, 1)
     _preview(T, H, inside, poly, holes, info, out_dir, fn_prev)
     files[tr('Vorschau')] = fn_prev
     files[tr('Anleitung (PDF)')] = _guide(p, info, holes, out_dir, fn_mold, fn_prev)
@@ -222,3 +234,6 @@ if __name__ == '__main__':
     r = generate(p, '../ausgabe/_test_kerze')
     print(r['info'])
     assert r['info']['Hoehe_mm'] > 40
+    # a hole deeper than the terrain is high raises everything by the same amount
+    deep = generate(dict(p, candles=[dict(p['candles'][0], depth=40)]), '../ausgabe/_test_kerze')
+    assert deep['info']['Angehoben_mm'] > 0 and deep['info']['Hoehe_mm'] > r['info']['Hoehe_mm']

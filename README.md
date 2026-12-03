@@ -104,7 +104,7 @@ The app stores downloaded data in `cache/`. The second run in the same area is f
 
 ### The four modes
 
-Candle holder: a one-piece mold for concrete or cement, with the terrain upside down at the bottom of the mold. You set the shape (circle, polygon, rectangle), the size, the scale and the vertical exaggeration (fixed, or automatic from the total height). You can place any number of candles freely, or let the app put them on flat, low spots. All edges (rim, candle hole rim, candle hole floor, corners) are rounded. The output is `Form.stl` and a preview of the cast as STL and image. The result shows how much concrete or cement you need (volume and weight, also with a 10 % reserve).
+Candle holder: a one-piece mold for concrete or cement, with the terrain upside down at the bottom of the mold. You set the shape (circle, polygon, rectangle), the size, the scale and the vertical exaggeration (fixed, or automatic from the total height). You can place any number of candles freely, or let the app put them on flat, low spots. All edges (rim, candle hole rim, candle hole floor, corners) are rounded. You set how much concrete stays below each candle hole (default 8 mm). If the terrain is too low for the hole depth, the app raises the whole surface, so no collar forms around the candle. The result shows by how much. The output is `Form.stl` and a preview of the cast as STL and image. The result shows how much concrete or cement you need (volume and weight, also with a 10 % reserve).
 
 Proven in the first cast (photos above): print the mold in TPU 95A. A storm lighter burns off the fine TPU strings before casting. Put Glorex mold release agent on the inside. Cast with Raysin 200. A massage gun held against the mold vibrates the air bubbles out.
 

@@ -288,5 +288,14 @@
  "Schiebedeckel: Den Deckel an der offenen Seite (mit der Daumenmulde) auf den Rahmenrand schieben, bis er am geschlossenen Ende anschlägt. Die Lippen greifen unter den Rahmen. Die Mulden nur zu etwa 90 % füllen, denn Wasser dehnt sich beim Gefrieren aus. Der Deckel schützt vor Staub, Gerüchen und Verschütten, er dichtet nicht ab.": "Sliding lid: push the lid onto the frame margin from the open side (the one with the thumb notch) until it stops at the closed end. The lips hook under the frame. Fill the cups only to about 90 %, because water expands when it freezes. The lid keeps out dust and smells and stops spills, but it does not seal.",
  "Beton unter dem Kerzenloch": "Concrete below the candle hole",
  "Angehoben (mm)": "Raised by (mm)",
- "Gelände um {d} mm angehoben, damit unter jedem Kerzenloch {b} mm Beton bleiben.": "Terrain raised by {d} mm so that {b} mm of concrete stay below every candle hole."
+ "Gelände um {d} mm angehoben, damit unter jedem Kerzenloch {b} mm Beton bleiben.": "Terrain raised by {d} mm so that {b} mm of concrete stay below every candle hole.",
+ "Standard": "Standard",
+ "Experte": "Expert",
+ "Flacher Rand um die Kerze": "Flat margin around the candle",
+ "Breite des Übergangs": "Width of the transition",
+ "Dicke Silikonplatte": "Silicone plate thickness",
+ "Stifte: Tiefe in der Aussenform": "Pins: depth in the outer mold",
+ "Stifte: Zugabe Presssitz": "Pins: press fit allowance",
+ "Stifte: Spiel beim Aufsetzen": "Pins: sliding clearance",
+ "Gravurtiefe": "Engraving depth"
 }

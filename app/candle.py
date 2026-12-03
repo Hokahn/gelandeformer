@@ -96,7 +96,7 @@ def generate(p, out_dir, log=print):
         if not (pad & inside).any():
             raise ValueError(tr('Eine Kerze liegt ausserhalb der Form.'))
         h_pad = max(float(np.median(H[pad])), c['depth'] + p['min_bottom'])
-        t = np.clip((rp - pr) / p['blend'], 0, 1); t = t * t * (3 - 2 * t)
+        t = np.clip((rp - pr) / max(p['blend'], 0.1), 0, 1); t = t * t * (3 - 2 * t)
         H = h_pad * (1 - t) + H * t
         holes.append((px, py, h_pad, c['d'], c['depth'], rp))
     Hmax = float(H[inside].max())

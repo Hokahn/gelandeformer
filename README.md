@@ -134,6 +134,8 @@ To add a language, copy `app/lang/en.json`, for example as `fr.json`. Enter the 
 - Use the search at the top to find a place or a mountain.
 - The layer button at the top right switches between OpenTopoMap, OpenStreetMap, swisstopo map or aerial photo.
 
+The panel shows a few standard fields. All other values (edge radius, draft angle, margin around candles, pins, lid and more) are in the Expert section below them.
+
 The app saves the settings in the browser and restores them at the next start.
 
 ## License and sources

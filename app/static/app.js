@@ -110,6 +110,8 @@ const F = {
       { key: 'draft', label: 'Entformschräge', type: 'num', step: 0.5, unit: '°' },
       { key: 'wall', label: 'Wandstärke Form', type: 'num', step: 0.5, unit: 'mm' },
       { key: 'floor', label: 'Boden unter höchstem Gipfel', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'pad_rim', label: 'Flacher Rand um die Kerze', type: 'num', step: 0.5, min: 0, unit: 'mm' },
+      { key: 'blend', label: 'Breite des Übergangs', type: 'num', step: 0.5, min: 0.5, unit: 'mm' },
       { key: 'grid', label: 'Auflösung', type: 'num', step: 0.05, unit: 'mm' },
     ]],
   ],
@@ -134,6 +136,10 @@ const F = {
       { key: 'rim', label: 'Silikonrand aussen', type: 'num', step: 1, unit: 'mm' },
       { key: 'corner', label: 'Eckenradius Silikonplatte', type: 'num', step: 1, unit: 'mm' },
       { key: 'pin_d', label: 'Metallstifte Ø', type: 'num', step: 1, unit: 'mm' },
+      { key: 'plate_t', label: 'Dicke Silikonplatte', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'pin_depth', label: 'Stifte: Tiefe in der Aussenform', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'pin_press', label: 'Stifte: Zugabe Presssitz', type: 'num', step: 0.05, unit: 'mm' },
+      { key: 'pin_slip', label: 'Stifte: Spiel beim Aufsetzen', type: 'num', step: 0.05, unit: 'mm' },
       { key: 'lid', label: 'Schiebedeckel (PETG)', type: 'check' },
       { key: 'lid_clear', label: 'Deckel: Spiel', type: 'num', step: 0.05, unit: 'mm', show: p => p.lid },
       { key: 'lid_top', label: 'Deckel: Plattendicke', type: 'num', step: 0.5, unit: 'mm', show: p => p.lid },
@@ -141,6 +147,7 @@ const F = {
       { key: 'lid_lip', label: 'Deckel: Lippenbreite', type: 'num', step: 0.5, unit: 'mm', show: p => p.lid },
       { key: 'lid_round', label: 'Deckel: Kantenrundung', type: 'num', step: 0.5, unit: 'mm', show: p => p.lid },
       { key: 'label', label: 'Gravur im Rahmen', type: 'text' },
+      { key: 'label_depth', label: 'Gravurtiefe', type: 'num', step: 0.2, unit: 'mm' },
       { key: 'grid', label: 'Auflösung', type: 'num', step: 0.05, unit: 'mm' },
     ]],
   ],
@@ -167,6 +174,10 @@ const F = {
       { key: 'rim', label: 'Silikonrand aussen', type: 'num', step: 1, unit: 'mm' },
       { key: 'corner', label: 'Eckenradius Silikonplatte', type: 'num', step: 1, unit: 'mm' },
       { key: 'pin_d', label: 'Metallstifte Ø', type: 'num', step: 1, unit: 'mm' },
+      { key: 'plate_t', label: 'Dicke Silikonplatte', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'pin_depth', label: 'Stifte: Tiefe in der Aussenform', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'pin_press', label: 'Stifte: Zugabe Presssitz', type: 'num', step: 0.05, unit: 'mm' },
+      { key: 'pin_slip', label: 'Stifte: Spiel beim Aufsetzen', type: 'num', step: 0.05, unit: 'mm' },
       { key: 'grid', label: 'Auflösung', type: 'num', step: 0.05, unit: 'mm' },
     ]],
   ],
@@ -189,6 +200,7 @@ const F = {
       { key: 'major_w', label: 'Breite Hauptlinien', type: 'num', step: 0.05, unit: 'mm', show: p => p.style === 'closed' },
       { key: 'smooth', label: 'Glättung', type: 'num', step: 0.5 },
       { key: 'font_mm', label: 'Schriftgrösse', type: 'num', step: 0.5, unit: 'mm' },
+      { key: 'res_mm', label: 'Auflösung', type: 'num', step: 0.05, min: 0.05, unit: 'mm' },
     ]],
     ['Gipfel', [
       { key: 'show_peaks', label: 'Gipfel anzeigen', type: 'check' },
@@ -197,12 +209,28 @@ const F = {
   ],
 };
 
+// the few fields most runs need; everything else sits in the Expert section
+const STD = {
+  kerze: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'exag', 'base'],
+  eis: ['cols', 'rows', 'cube_d', 'cube_h', 'lid'],
+  schoko: ['shape', 'n', 'cols', 'rows', 'cube_d', 'cube_h'],
+  linien: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'interval', 'labels'],
+};
+let expertOpen = false;
+
 function val(f, p, k) { return typeof f[k] === 'function' ? f[k](p) : f[k]; }
 
 function renderFields() {
   const p = S[mode], box = $('#fields');
   box.innerHTML = '';
-  for (const [title, fields] of F[mode]) {
+  const all = F[mode].flatMap(([, fields]) => fields), std = STD[mode];
+  const expert = document.createElement('details');
+  expert.open = expertOpen; expert.ontoggle = () => { expertOpen = expert.open; };
+  expert.innerHTML = `<summary>${t('Experte')}</summary>`;
+  const groups = [[box, 'Standard', all.filter(f => std.includes(f.key))],
+    ...F[mode].map(([title, fields]) => [expert, title, fields.filter(f => !std.includes(f.key) && (!f.show || f.show(p)))])];
+  for (const [parent, title, fields] of groups) {
+    if (!fields.length) continue;
     const g = document.createElement('div');
     g.innerHTML = `<h3>${t(title)}</h3>`;
     for (const f of fields) {
@@ -233,8 +261,9 @@ function renderFields() {
       if (u) { const s = document.createElement('span'); s.className = 'unit'; s.textContent = u; row.appendChild(s); }
       g.appendChild(row);
     }
-    box.appendChild(g);
+    parent.appendChild(g);
   }
+  box.appendChild(expert);
   renderExtra();
 }
 

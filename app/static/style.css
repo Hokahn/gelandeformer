@@ -30,6 +30,7 @@ header .top h1 { flex: 1; margin: 0; white-space: nowrap; }
 .group { border-bottom: 1px solid var(--border2); padding: 10px 0; }
 .group:last-child { border: 0; }
 .group h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 4px 0 8px; }
+summary { cursor: pointer; font-weight: 600; margin: 10px 0 4px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0; }
 .row > span { flex: 1; }
 .row input[type=number], .row input[type=text], .row select { width: 130px; padding: 4px 6px; border: 1px solid var(--input); border-radius: 4px; font: inherit; background: var(--field); color: var(--fg); }

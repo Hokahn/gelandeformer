@@ -1,0 +1,47 @@
+# Notes for further development: Geländeformer
+
+Local web app (Flask) that turns real terrain into molds and laser files. Windows .exe in Releases (v1.8.0 at the time of writing).
+
+## Layout
+
+| File | Content |
+|---|---|
+| `app/server.py` | web server, jobs, `/api/defaults` |
+| `app/common.py` | outlines, `Terrain` grid (mm, row 0 = north), fillet and mesh helpers |
+| `app/candle.py` | candle holder, automatic lift, plaster saver insert and holder |
+| `app/icetray.py` | ice cube tray and chocolate mold, sliding lid |
+| `app/contours.py` | contour lines SVG |
+| `app/static/app.js` | UI. `F` holds all fields, `STD` the few shown outside the Expert section |
+| `app/lang/en.json` | German source text to English. German strings are the keys |
+
+A new parameter needs: the `DEFAULTS` of its module, a field in `F`, entries in `en.json`, and text in the README.
+
+## Test, build, release
+
+1. `pip install -r requirements.txt`
+2. Self-checks: run `python candle.py` and `python icetray.py` inside `app/`. They need elevation data (internet or `cache/`).
+3. UI: `NO_BROWSER=1 PORT=8765 python app/server.py`
+4. Build: `build_exe.bat` (needs `.venv`). With `--specpath` outside the repo, give absolute paths for `--add-data`, `--paths` and the script.
+5. Release: tag `vX.Y.Z` with `Gelaendeformer.exe` as asset.
+
+## Pitfalls that already caused bugs
+
+- The cast is turned over about x inside the mold, so its outline is mirrored in y. The outer wall must use `cs.mirror((0, 1))`.
+- `Terrain.edge_dist` is signed (negative outside). The drafted walls reach beyond the outline, and the rim fillet needs this.
+- The cast solid starts at z = -1 to open the mold. Cut at z = 0 before you measure volume.
+- `blend` must stay above 0.
+
+## Open
+
+- Not yet printed or cast: plaster saver with holder, sliding lid, repaired molds with an odd number of corners.
+- The candle pad height comes from the pad area, not its rim. Steep slopes can still show a step.
+- The plaster saver keeps only the largest piece of the insert and saves little on small holders.
+- MakerWorld pages are not linked in the README yet.
+- The repository name is `gelandeformer`, the program is `Gelaendeformer`.
+
+## Rules for this repository
+
+- It is public (MIT). Publish only under the name Hokahn. Before every push, check files, images and built programs for real names, e-mail addresses and local user paths. Remove image metadata.
+- Commit as `Hokahn <101795462+Hokahn@users.noreply.github.com>`.
+- README text is plain English: short sentences, active voice, no dashes or semicolons.
+- The owner writes in German (Swiss spelling) and likes to see a sketch or picture before a larger change.

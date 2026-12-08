@@ -49,6 +49,14 @@ Materials and tools of this cast:
 
 The app needs an internet connection for the map and the elevation data. To run it from source, double-click `Start.bat` (Python 3.10 or newer).
 
+## Download and install (macOS)
+
+1. Download one zip file from the [latest release](../../releases/latest). Take `Gelaendeformer-macOS-arm64.zip` for a Mac with an Apple chip (M1 or newer). Take `Gelaendeformer-macOS-intel.zip` for a Mac with an Intel chip.
+2. Unzip it. Put `Gelaendeformer` in its own folder.
+3. Double-click it. macOS blocks the first start, because the file is not signed. Open System Settings, then Privacy & Security, and click Open Anyway.
+4. The app opens in your browser. Keep the Terminal window open. Close it to quit.
+5. Find the results in the folder `ausgabe/` next to the program.
+
 ## Frequently asked questions
 
 ### Can I make a 3D-printable mold of a real mountain, for example the Matterhorn?

@@ -1,0 +1,49 @@
+name: macOS build
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: arm64
+          - runner: macos-15-intel
+            arch: intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python .github/rename_pyproj_libs.py
+      # same options as build_exe.bat, only the --add-data separator differs
+      - run: >
+          pyinstaller --noconfirm --onefile --name Gelaendeformer --paths app
+          --add-data "app/static:static" --add-data "app/lang:lang"
+          --collect-all rasterio --collect-all pyproj --collect-all manifold3d --collect-all shapely
+          --hidden-import candle --hidden-import icetray --hidden-import contours --hidden-import peaks
+          --hidden-import dem --hidden-import common --hidden-import i18n --hidden-import guide
+          app/server.py
+      - name: Smoke test the built program
+        run: python .github/smoke.py dist/Gelaendeformer
+      # zip keeps the executable bit, and the smoke test leaves cache/ and ausgabe/ in dist/
+      - run: ditto -c -k dist/Gelaendeformer Gelaendeformer-macOS-${{ matrix.arch }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Gelaendeformer-macOS-${{ matrix.arch }}
+          path: Gelaendeformer-macOS-${{ matrix.arch }}.zip
+      - if: github.event_name == 'release'
+        run: gh release upload "$TAG" Gelaendeformer-macOS-${{ matrix.arch }}.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}

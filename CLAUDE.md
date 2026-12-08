@@ -22,7 +22,7 @@ A new parameter needs: the `DEFAULTS` of its module, a field in `F`, entries in 
 2. Self-checks: run `python candle.py` and `python icetray.py` inside `app/`. They need elevation data (internet or `cache/`).
 3. UI: `NO_BROWSER=1 PORT=8765 python app/server.py`
 4. Build: `build_exe.bat` (needs `.venv`). With `--specpath` outside the repo, give absolute paths for `--add-data`, `--paths` and the script.
-5. Release: tag `vX.Y.Z` with `Gelaendeformer.exe` as asset.
+5. Release: tag `vX.Y.Z` with `Gelaendeformer.exe` as asset. Publishing the release starts `.github/workflows/macos.yml`, which builds, tests and attaches the two macOS zip files.
 
 ## Pitfalls that already caused bugs
 

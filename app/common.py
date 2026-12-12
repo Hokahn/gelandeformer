@@ -88,7 +88,7 @@ def quarter_drop(d, rho):
 
 def coarse(X, Y, Z, step, pool=ndimage.uniform_filter):
     """Resample a grid to about `step` mm (low poly). pool=maximum_filter keeps every peak."""
-    k = int(round(step / abs(X[0, 1] - X[0, 0])))
+    k = int(round(float(step) / abs(X[0, 1] - X[0, 0])))  # float: settings saved by 2.0.x hold text
     if k < 2:
         return X, Y, Z
     Z = pool(Z, size=k, mode='nearest')

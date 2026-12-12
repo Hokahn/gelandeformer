@@ -1,6 +1,6 @@
 # Notes for further development: Geländeformer
 
-Local web app (Flask) that turns real terrain into molds and laser files. Windows .exe in Releases (v2.0.2 at the time of writing).
+Local web app (Flask) that turns real terrain into molds and laser files. Windows .exe in Releases (v2.0.3 at the time of writing).
 
 ## Layout
 

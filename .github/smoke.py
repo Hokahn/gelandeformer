@@ -27,6 +27,8 @@ try:
         d = requests.get(URL + '/api/defaults', timeout=5).json()[mode]
         if mode == 'linien':  # an area inside one Copernicus tile, so no second source is needed
             d.update(lon=7.5, lat=46.5)
+        if mode == 'wachs':
+            d['lowpoly'] = '3'  # 2.0.x saved the slider value as text
         if 'cubes' in d:  # ice tray and chocolate need a mountain
             d['cubes'] = [dict(name='Eiger', lon=8.005, lat=46.578, radius_m=1500)]
         jid = requests.post(f'{URL}/api/generate/{mode}', json={**d, 'source': 'copernicus'}, timeout=30).json()['job']

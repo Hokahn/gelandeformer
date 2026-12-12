@@ -280,7 +280,7 @@ function renderFields() {
       if (f.disabled && f.disabled(p)) el.disabled = true;
       el.onchange = () => {
         let v = f.type === 'check' ? el.checked : el.value;
-        if (f.type === 'num') v = parseFloat(v);
+        if (f.type === 'num' || f.type === 'range') v = parseFloat(v);
         if (['count', 'cols', 'rows', 'n'].includes(f.key)) v = Math.max(f.min ?? 1, parseInt(v) || 1);
         p[f.key] = v; save(); renderFields(); draw();
       };

@@ -34,7 +34,7 @@ try:
         print(mode, job['state'], job.get('error', ''), job['log'], flush=True)
         assert job['state'] == 'done', mode
         # a broken HTTPS setup in GDAL falls back to Terrain Tiles without an error
-        if mode == 'linien':
+        if mode in ('wachs', 'linien'):  # the wax candle sits on the seam between two tiles (8°E)
             assert not any('Terrain Tiles' in line for line in job['log']), 'Copernicus was not readable'
 finally:
     proc.kill()

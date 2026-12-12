@@ -223,9 +223,10 @@ F.wachs = [
   F.kerze[0],
   ['Höhe', F.kerze[1][1].filter(f => f.key !== 'min_bottom')],
   ['Rinne', [
-    { key: 'groove_w', label: 'Breite der Rinne (x)', type: 'num', step: 0.5, min: 2, unit: 'mm' },
-    { key: 'groove_y', label: 'Wachsdicke unter der Rinne (y)', type: 'num', step: 0.5, min: 1, unit: 'mm' },
-    { key: 'lip', label: 'Flacher Rand aussen', type: 'num', step: 0.5, min: 0, unit: 'mm' },
+    { key: 'ring', label: 'Rinne, die das Wachs auffängt', type: 'check' },
+    { key: 'groove_w', label: 'Breite der Rinne (x)', type: 'num', step: 0.5, min: 2, unit: 'mm', show: p => p.ring },
+    { key: 'groove_y', label: 'Wachsdicke unter der Rinne (y)', type: 'num', step: 0.5, min: 1, unit: 'mm', show: p => p.ring },
+    { key: 'lip', label: 'Flacher Rand aussen', type: 'num', step: 0.5, min: 0, unit: 'mm', show: p => p.ring },
   ]],
   ['Docht', [{ key: 'wick_d', label: 'Dochtloch Ø', type: 'num', step: 0.1, min: 0.5, unit: 'mm' }]],
   ['Form-Details', F.kerze[2][1].filter(f => ['fillet', 'draft', 'wall', 'floor', 'blend', 'shell', 'shell_poly', 'lowpoly', 'grid'].includes(f.key))],

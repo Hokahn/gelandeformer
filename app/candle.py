@@ -23,7 +23,7 @@ DEFAULTS = dict(
 # wax candle: same one-piece mold, wick hole under the summit, catch ring around the mountain
 WAX_DEFAULTS = dict(
     DEFAULTS, kind='wachs', lon=8.00527, lat=46.57758, size_w=90.0, scale_den=50000.0, base=12.0, floor=3.0,  # Eiger summit in the middle
-    groove_w=10.0, groove_y=5.0, lip=3.0, wick_d=2.0, blend=18.0, wicks=[],  # ring: width x, wax under it y, flat rim outside it; wick hole; wide foot; wicks: [{lon, lat}], none = one in the middle
+    groove_w=10.0, groove_y=5.0, lip=3.0, wick_d=2.0, blend=18.0, ring=True, wicks=[],  # ring: width x, wax under it y, flat rim outside it; wick hole; wide foot; wicks: [{lon, lat}], none = one in the middle
 )
 WAX_DENSITY = 0.9  # g/cm³, paraffin and soy wax
 
@@ -90,20 +90,21 @@ def auto_place(p, log=print):
 PIN_D, PIN_HOLE, PIN_DEPTH, COLLAR_D = 5.0, 5.3, 6.0, 8.0  # holder pins: loose enough to pull out after setting
 
 
-def _hollow(p, T, H, cs, outer, mold, Hmax, L, tan):
+def _hollow(p, T, H, outer, inv, mold, L):
     """Hollow mold: the wall follows the terrain at `shell` mm (outside in low poly) and stays open underneath,
-    plus a plain ring wall around the mouth. Saves material and makes the mold easy to flex."""
+    plus a cross of two ribs (`wall` thick) that stiffens it and lets it stand. Saves material, bends easily."""
     t, step = float(p['shell']), max(float(p['shell_poly']), T.g)
     X, Y, Hc = coarse(T.X, T.Y, H, step, ndimage.maximum_filter)  # keeps every peak
     r = t + step  # a ball of this radius rolled over the terrain: the wall is never thinner than t
     n = int(np.ceil(r / step))
     dx = np.arange(-n, n + 1) * step
     d2 = dx[:, None] ** 2 + dx[None, :] ** 2
-    ball = np.where(d2 <= r * r, np.sqrt(np.maximum(r * r - d2, 0)) - r + t, 0.0)
+    ball = np.where(d2 <= r * r, np.sqrt(np.maximum(r * r - d2, 0)) - r + t + 0.4 * step, 0.0)  # +0.4 step: the flat faces between nodes dip below the ball
     Ho = ndimage.grey_dilation(Hc, footprint=d2 <= r * r, structure=ball, mode='nearest')
     shell = heightfield(X, Y, Ho, -1.0).rotate((180, 0, 0)).translate((0, 0, L))
-    mouth = drafted_prism(cs, -1, L + 1, (Hmax + 2) * tan, -(L - Hmax - 1) * tan).rotate((180, 0, 0)).translate((0, 0, L))
-    return (mold ^ shell) + (outer - mouth)
+    w, big = float(p['wall']), 1000.0
+    cross = m3.Manifold.cube((big, w, L + 2)).translate((-big / 2, -w / 2, -1)) + m3.Manifold.cube((w, big, L + 2)).translate((-w / 2, -big / 2, -1))
+    return (mold ^ shell) + ((cross ^ outer) - inv)
 
 
 def _core(p, T, inside, H, cs, holes, Hmax, L, tan):
@@ -172,7 +173,7 @@ def generate(p, out_dir, log=print):
     poly, T, inside = _setup(p, p['grid'], log)
     H, lo, hi, sv = _surface(p, T, inside)
     wax = p.get('kind') == 'wachs'
-    if wax:
+    if wax and p['ring']:  # without the ring the foot just follows the terrain, valleys included
         d = T.edge_dist(inside)
         if p['lip'] + p['groove_w'] + 1 >= d.max():
             raise ValueError(tr('Die Rinne ist zu breit für diese Form.'))
@@ -221,7 +222,7 @@ def generate(p, out_dir, log=print):
             wicks.append((x, y, float(H[j])))
         j = np.unravel_index(np.argmax(np.where(inside, H, -np.inf)), H.shape)
         offset = float(np.hypot(T.X[j] - wicks[0][0], T.Y[j] - wicks[0][1]))
-        if len(wicks) == 1 and offset > 0.15 * d.max():
+        if len(wicks) == 1 and offset > 0.15 * T.edge_dist(inside).max():
             log(tr('Der Gipfel liegt {o} mm neben dem Docht. Den Docht auf den Gipfel setzen, sonst brennt die Kerze schief ab.', o=f'{offset:.0f}'))
 
     log(tr('Volumenmodell rechnen ...'))
@@ -239,7 +240,7 @@ def generate(p, out_dir, log=print):
     outer = drafted_prism(cs.mirror((0, 1)), 0, L, p['wall'], p['wall'] + (L + 1) * tan)
     mold = outer - inv
     if p['shell'] > 0:
-        mold = _hollow(p, T, H, cs, outer, mold, Hmax, L, tan)
+        mold = _hollow(p, T, H, outer, inv, mold, L)
     for x, y, h in wicks if wax else []:  # wick hole through the floor under each summit (y is mirrored when turned over)
         mold = mold - m3.Manifold.cylinder(L - h + 1.5, p['wick_d'] / 2, circular_segments=32).translate((x, -y, -1))
     core = None
@@ -458,6 +459,7 @@ if __name__ == '__main__':
     lp = generate(dict(p, lowpoly=4), '../ausgabe/_test_kerze')
     assert lp['info']['Hoehe_mm'] > 40
     wx = generate_wax(dict(grid=0.8), '../ausgabe/_test_wachs')
+    assert generate_wax(dict(grid=0.8, ring=False), '../ausgabe/_test_wachs')['info']['Dochte'] == 1  # no ring: terrain only
     print(wx['info'])
     assert wx['info']['Material']['Art'] == 'Wachs' and wx['info']['Docht_mm'] > 40 and wx['info']['Gipfelversatz_mm'] < 15
     two = generate_wax(dict(grid=0.8, wicks=[dict(lon=8.00527, lat=46.57758), dict(lon=7.9973, lat=46.5585)]), '../ausgabe/_test_wachs')

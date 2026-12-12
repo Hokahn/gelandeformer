@@ -229,7 +229,7 @@ F.wachs = [
     { key: 'lip', label: 'Flacher Rand aussen', type: 'num', step: 0.5, min: 0, unit: 'mm', show: p => p.ring },
   ]],
   ['Docht', [{ key: 'wick_d', label: 'Dochtloch Ø', type: 'num', step: 0.1, min: 0.5, unit: 'mm' }]],
-  ['Form-Details', F.kerze[2][1].filter(f => ['fillet', 'draft', 'wall', 'floor', 'blend', 'shell', 'shell_poly', 'lowpoly', 'grid'].includes(f.key))],
+  ['Form-Details', F.kerze[2][1].filter(f => ['fillet', 'draft', 'wall', 'floor', 'shell', 'shell_poly', 'lowpoly', 'grid'].includes(f.key))],
 ];
 
 // the few fields most runs need; everything else sits in the Expert section

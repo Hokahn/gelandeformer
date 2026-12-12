@@ -86,8 +86,19 @@ def quarter_drop(d, rho):
     return rho - np.sqrt(rho * rho - (rho - d) ** 2)
 
 
-def heightfield(X, Y, Z, zbot):
-    """Watertight solid between z=zbot and the surface Z on a regular grid (row 0 = north)."""
+def coarse(X, Y, Z, step, pool=ndimage.uniform_filter):
+    """Resample a grid to about `step` mm (low poly). pool=maximum_filter keeps every peak."""
+    k = int(round(step / abs(X[0, 1] - X[0, 0])))
+    if k < 2:
+        return X, Y, Z
+    Z = pool(Z, size=k, mode='nearest')
+    ix, jx = (np.unique(np.r_[0:n:k, n - 1]) for n in Z.shape)  # always keep the last row and column
+    return X[np.ix_(ix, jx)], Y[np.ix_(ix, jx)], Z[np.ix_(ix, jx)]
+
+
+def heightfield(X, Y, Z, zbot, step=0):
+    """Watertight solid between z=zbot and the surface Z on a regular grid (row 0 = north). step > 0: low poly."""
+    X, Y, Z = coarse(X, Y, Z, step)
     ny, nx = Z.shape
     top = np.c_[X.ravel(), Y.ravel(), Z.ravel()]
     bot = np.c_[X.ravel(), Y.ravel(), np.full(Z.size, zbot)]

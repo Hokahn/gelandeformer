@@ -2,7 +2,8 @@
 import os, json
 import numpy as np
 import manifold3d as m3
-from scipy import signal, ndimage
+from scipy import signal, ndimage, sparse
+from scipy.sparse.linalg import spsolve
 import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.colors import LightSource
@@ -23,7 +24,7 @@ DEFAULTS = dict(
 # wax candle: same one-piece mold, wick hole under the summit, catch ring around the mountain
 WAX_DEFAULTS = dict(
     DEFAULTS, kind='wachs', lon=8.00527, lat=46.57758, size_w=90.0, scale_den=50000.0, base=12.0, floor=3.0,  # Eiger summit in the middle
-    groove_w=10.0, groove_y=5.0, lip=3.0, wick_d=2.0, blend=18.0, ring=True, wicks=[],  # ring: width x, wax under it y, flat rim outside it; wick hole; wide foot; wicks: [{lon, lat}], none = one in the middle
+    groove_w=10.0, groove_y=5.0, lip=3.0, wick_d=2.0, ring=True, wicks=[],  # ring: width x, wax under it y, flat rim outside it; wick hole; wide foot; wicks: [{lon, lat}], none = one in the middle
 )
 WAX_DENSITY = 0.9  # g/cm³, paraffin and soy wax
 
@@ -46,6 +47,25 @@ def _surface(p, T, inside):
     else:
         sv = T.s * p['exag']
     return p['base'] + (el - lo) * sv, lo, hi, sv
+
+
+def _level_foot(p, d, H, g):
+    """Takes the surrounding terrain away: the smooth surface (harmonic) spanned by the heights on the foot line is
+    subtracted, so the mountain stands level in the ring instead of dropping steeply into it. The shapes keep the
+    exaggeration, only what rises above the surroundings stays. g = grid spacing in mm."""
+    foot = p['lip'] + p['groove_w']
+    k = max(1, int(round(1.0 / g)))  # the surface is smooth: a grid of about 1 mm is enough
+    h, m = H[::k, ::k], d[::k, ::k] > foot
+    n = int(m.sum()); idx = np.zeros(h.shape, int); idx[m] = np.arange(n)
+    r, c = np.nonzero(m)
+    A, rhs = sparse.identity(n, format='csr') * 4, np.zeros(n)
+    for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):  # the outline lies inside the grid, so neighbours exist
+        inner = m[r + dr, c + dc]
+        A = A - sparse.csr_matrix((np.ones(inner.sum()), (np.nonzero(inner)[0], idx[r + dr, c + dc][inner])), (n, n))
+        rhs[~inner] += h[r + dr, c + dc][~inner]
+    F = h.astype(float); F[m] = spsolve(A.tocsc(), rhs)
+    F = ndimage.map_coordinates(F, np.indices(H.shape) / k, order=1, mode='nearest')
+    return np.where(d > foot, p['base'] + np.maximum(H - F, 0), H)
 
 
 def _groove(p, d, H):
@@ -177,7 +197,7 @@ def generate(p, out_dir, log=print):
         d = T.edge_dist(inside)
         if p['lip'] + p['groove_w'] + 1 >= d.max():
             raise ValueError(tr('Die Rinne ist zu breit für diese Form.'))
-        H = _groove(p, d, H)
+        H = _groove(dict(p, blend=4.0), d, _level_foot(p, d, H, T.g))  # the foot is level already: a fixed short blend, not a saved setting
 
     # candle pads: flatten, blend, keep enough concrete under each hole
     # where the terrain is lower than hole depth + concrete below it, raise the whole surface instead of building a collar
@@ -429,6 +449,12 @@ if __name__ == '__main__':
     wp = dict(WAX_DEFAULTS, base=12.0, groove_y=5.0, groove_w=10.0, lip=3.0, blend=8.0)
     dd = np.array([-2.0, 1.0, 8.0, 13.0, 30.0]); prof = _groove(wp, dd, np.full(5, 32.0))
     assert np.allclose(prof, [12, 12, 5, 12, 32]), prof   # rim, rim, ring floor, rim level at the foot, full mountain
+    # level foot: a tilted slope with a 20 mm hill on it becomes a level base with the same hill
+    gx, gy = np.meshgrid(np.arange(-50, 50.1, 0.5), np.arange(50, -50.1, -0.5))
+    hill = 20 * np.exp(-(gx ** 2 + gy ** 2) / 80)
+    lv = _level_foot(wp, 45 - np.hypot(gx, gy), 40 + 0.4 * gx + hill, 0.5)
+    ins = np.hypot(gx, gy) < 30
+    assert np.abs(lv[ins] - (wp['base'] + hill[ins])).max() < 0.5, np.abs(lv[ins] - (wp['base'] + hill[ins])).max()
     # self-check: reproduce the Eiger/Mönch/Jungfrau holder (coarse) with one auto-placed candle
     p = dict(lon=7.9963, lat=46.5655, grid=0.8, candles=[dict(d=40, depth=15)])
     _, T, inside = _setup({**DEFAULTS, **p}, 1.0, print)

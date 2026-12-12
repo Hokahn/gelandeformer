@@ -1,6 +1,6 @@
 # Notes for further development: Geländeformer
 
-Local web app (Flask) that turns real terrain into molds and laser files. Windows .exe in Releases (v2.0.1 at the time of writing).
+Local web app (Flask) that turns real terrain into molds and laser files. Windows .exe in Releases (v2.0.2 at the time of writing).
 
 ## Layout
 
@@ -8,7 +8,7 @@ Local web app (Flask) that turns real terrain into molds and laser files. Window
 |---|---|
 | `app/server.py` | web server, jobs, `/api/defaults` |
 | `app/common.py` | outlines, `Terrain` grid (mm, row 0 = north), fillet and mesh helpers |
-| `app/candle.py` | candle holder, automatic lift, plaster saver insert and holder. Wax candle: `generate_wax`, the catch ring is `_groove` |
+| `app/candle.py` | candle holder, automatic lift, plaster saver insert and holder. Wax candle: `generate_wax`, the catch ring is `_groove`, `_level_foot` removes the surrounding terrain first |
 | `app/icetray.py` | ice cube tray and chocolate mold, sliding lid |
 | `app/contours.py` | contour lines SVG |
 | `app/static/app.js` | UI. `F` holds all fields, `STD` the few shown outside the Expert section |

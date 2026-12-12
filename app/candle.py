@@ -19,7 +19,7 @@ DEFAULTS = dict(
     candles=[], fillet=2.0, draft=1.5, wall=3.0, floor=2.0, grid=0.2, source='auto',
     pad_rim=5.0, blend=8.0, min_bottom=8.0,
     core=False, core_wall=5.0, core_sink=3.0,  # plaster saver: printed insert that stays in the cast
-    shell=3.0, shell_poly=3.0, lowpoly=0.0,  # hollow mold: wall thickness (0 = solid block), low poly of its outside; low poly of the terrain (mm, 0 = original)
+    body='cross', shell=3.0, shell_poly=3.0, lowpoly=0.0,  # body: 'cross' (hollow with ribs) or 'full' (solid block); hollow mold: wall thickness (0 = solid block), low poly of its outside; low poly of the terrain (mm, 0 = original)
 )
 # wax candle: same one-piece mold, wick hole under the summit, catch ring around the mountain
 WAX_DEFAULTS = dict(
@@ -108,6 +108,10 @@ def auto_place(p, log=print):
 
 
 PIN_D, PIN_HOLE, PIN_DEPTH, COLLAR_D = 5.0, 5.3, 6.0, 8.0  # holder pins: loose enough to pull out after setting
+
+
+def _is_hollow(p):
+    return p.get('body') != 'full' and p.get('shell', 0) > 0
 
 
 def _hollow(p, T, H, outer, inv, mold, L):
@@ -259,7 +263,7 @@ def generate(p, out_dir, log=print):
     # the cast is turned over about x, which mirrors its outline in y: the wall must be mirrored too (odd n-gons, rotation)
     outer = drafted_prism(cs.mirror((0, 1)), 0, L, p['wall'], p['wall'] + (L + 1) * tan)
     mold = outer - inv
-    if p['shell'] > 0:
+    if _is_hollow(p):
         mold = _hollow(p, T, H, outer, inv, mold, L)
     for x, y, h in wicks if wax else []:  # wick hole through the floor under each summit (y is mirrored when turned over)
         mold = mold - m3.Manifold.cylinder(L - h + 1.5, p['wick_d'] / 2, circular_segments=32).translate((x, -y, -1))
@@ -322,7 +326,7 @@ def material(kind, cm3, density):
 
 
 def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
-    ns = tr('mit Stützen (Baumstützen reichen)') if p.get('shell', 0) > 0 else tr('ohne Stützen')  # the hollow mold needs them under the rim
+    ns = tr('mit Stützen (Baumstützen reichen)') if _is_hollow(p) else tr('ohne Stützen')  # the hollow mold needs them under the rim
     import guide
     size = f"{p['size_w']:g} × {p['size_h']:g} mm" if p['shape'] == 'rect' else f"Ø {p['size_w']:g} mm"
     fn = tr('Anleitung.pdf')
@@ -370,7 +374,7 @@ def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
 
 
 def _guide_wax(p, info, out_dir, fn_mold, fn_prev):
-    ns = tr('mit Stützen (Baumstützen reichen)') if p.get('shell', 0) > 0 else tr('ohne Stützen')  # the hollow mold needs them under the rim
+    ns = tr('mit Stützen (Baumstützen reichen)') if _is_hollow(p) else tr('ohne Stützen')  # the hollow mold needs them under the rim
     import guide
     size = f"{p['size_w']:g} × {p['size_h']:g} mm" if p['shape'] == 'rect' else f"Ø {p['size_w']:g} mm"
     fn = tr('Anleitung.pdf')
@@ -480,7 +484,7 @@ if __name__ == '__main__':
     deep = generate(dict(p, candles=[dict(p['candles'][0], depth=40)]), '../ausgabe/_test_kerze')
     assert deep['info']['Angehoben_mm'] > 0 and deep['info']['Hoehe_mm'] > r['info']['Hoehe_mm']
     # hollow mold: saves material, keeps the candle posts, and low poly makes the terrain coarser
-    solid = generate(dict(p, shell=0), '../ausgabe/_test_kerze')
+    solid = generate(dict(p, body='full'), '../ausgabe/_test_kerze')
     assert r['info']['Form_cm3'] < 0.8 * solid['info']['Form_cm3']
     lp = generate(dict(p, lowpoly='4'), '../ausgabe/_test_kerze')
     assert lp['info']['Hoehe_mm'] > 40

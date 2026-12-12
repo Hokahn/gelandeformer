@@ -1,6 +1,6 @@
 # Notes for further development: Geländeformer
 
-Local web app (Flask) that turns real terrain into molds and laser files. Windows .exe in Releases (v2.0.3 at the time of writing).
+Local web app (Flask) that turns real terrain into molds and laser files. Windows .exe in Releases (v2.1.0 at the time of writing).
 
 ## Layout
 
@@ -35,7 +35,7 @@ A new parameter needs: the `DEFAULTS` of its module, a field in `F`, entries in 
 
 ## Open
 
-- Hollow mold (`_hollow` in `candle.py`, default `shell` 3 mm, at least that thick everywhere): not printed yet. A cross of two ribs stands it up. The open underside needs tree supports under the flanks and the rim. Check that TPU holds without sagging.
+- Hollow mold (`_hollow` in `candle.py`, default `body` 'cross' with `shell` 3 mm ('full' = solid block), at least that thick everywhere): not printed yet. A cross of two ribs stands it up. The open underside needs tree supports under the flanks and the rim. Check that TPU holds without sagging.
 - Wax candle: not printed, cast or burned yet. Open: how well steep and flat mountains burn, and how long TPU takes warm wax.
 - Not yet printed or cast: plaster saver with holder, sliding lid, repaired molds with an odd number of corners.
 - The candle pad height comes from the pad area, not its rim. Steep slopes can still show a step.

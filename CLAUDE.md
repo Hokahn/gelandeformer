@@ -8,7 +8,7 @@ Local web app (Flask) that turns real terrain into molds and laser files. Window
 |---|---|
 | `app/server.py` | web server, jobs, `/api/defaults` |
 | `app/common.py` | outlines, `Terrain` grid (mm, row 0 = north), fillet and mesh helpers |
-| `app/candle.py` | candle holder, automatic lift, plaster saver insert and holder |
+| `app/candle.py` | candle holder, automatic lift, plaster saver insert and holder. Wax candle: `generate_wax`, the catch ring is `_groove` |
 | `app/icetray.py` | ice cube tray and chocolate mold, sliding lid |
 | `app/contours.py` | contour lines SVG |
 | `app/static/app.js` | UI. `F` holds all fields, `STD` the few shown outside the Expert section |
@@ -33,6 +33,7 @@ A new parameter needs: the `DEFAULTS` of its module, a field in `F`, entries in 
 
 ## Open
 
+- Wax candle: not printed, cast or burned yet. Open: how well steep and flat mountains burn, and how long TPU takes warm wax.
 - Not yet printed or cast: plaster saver with holder, sliding lid, repaired molds with an odd number of corners.
 - The candle pad height comes from the pad area, not its rim. Steep slopes can still show a step.
 - The plaster saver keeps only the largest piece of the insert and saves little on small holders.

@@ -212,9 +212,23 @@ const F = {
   ],
 };
 
+// wax candle: the shape and height fields of the candle holder, plus the catch ring and the wick
+F.wachs = [
+  F.kerze[0],
+  ['Höhe', F.kerze[1][1].filter(f => f.key !== 'min_bottom')],
+  ['Rinne', [
+    { key: 'groove_w', label: 'Breite der Rinne (x)', type: 'num', step: 0.5, min: 2, unit: 'mm' },
+    { key: 'groove_y', label: 'Wachsdicke unter der Rinne (y)', type: 'num', step: 0.5, min: 1, unit: 'mm' },
+    { key: 'lip', label: 'Flacher Rand aussen', type: 'num', step: 0.5, min: 0, unit: 'mm' },
+  ]],
+  ['Docht', [{ key: 'wick_d', label: 'Dochtloch Ø', type: 'num', step: 0.1, min: 0.5, unit: 'mm' }]],
+  ['Form-Details', F.kerze[2][1].filter(f => ['fillet', 'draft', 'wall', 'floor', 'blend', 'grid'].includes(f.key))],
+];
+
 // the few fields most runs need; everything else sits in the Expert section
 const STD = {
   kerze: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'exag', 'base'],
+  wachs: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'exag', 'base'],
   eis: ['cols', 'rows', 'cube_d', 'cube_h', 'lid'],
   schoko: ['shape', 'n', 'cols', 'rows', 'cube_d', 'cube_h'],
   linien: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'interval', 'labels'],
@@ -295,6 +309,8 @@ function renderExtra() {
     $('#addm').onclick = () => add(60.5, 22);
     $('#autoc').onclick = autoPlace;
     hint(t('Klick auf die Karte setzt die Mitte. Rosa Punkt am Rand ziehen = Grösse/Massstab. Kerzen (blau) frei verschieben.'));
+  } else if (mode === 'wachs') {
+    hint(t('Klick auf die Karte setzt die Mitte. Der Docht sitzt in der Mitte: Den gewünschten Gipfel in die Kartenmitte legen. Rosa Punkt am Rand ziehen = Grösse/Massstab.'));
   } else if (isCubes(mode)) {
     const used = p.cubes.reduce((a, c) => a + times(c), 0);
     box.innerHTML = `<h3>${t(mode === 'schoko' ? 'Berge ({n} ausgewählt, {s} von {c} Mulden)' : 'Berge ({n} ausgewählt, {s} von {c} Würfeln)', { n: p.cubes.length, s: used, c: cavities(p) })}</h3>`;
@@ -508,18 +524,20 @@ const INFO = {
   Massstab: 'Massstab', Ueberhoehung: 'Überhöhung', Hoehe_mm: 'Höhe (mm)', Formhoehe_mm: 'Formhöhe (mm)', Angehoben_mm: 'Angehoben (mm)', Gespart_cm3: 'Gespart (cm³)', Beschweren_g: 'Beschweren (g)', Gelaende_m: 'Gelände (m)',
   Kerzen: 'Kerzen', Becher_tiefe_mm: 'Bechertiefe (mm)', Wand_unten_mm: 'Wand unten (mm)', Eis_cm3: 'Eis (cm³)',
   Rahmen_mm: 'Rahmen (mm)', Verankerungen: 'Verankerungen', Mulden: 'Mulden', Schokolade_g: 'Schokolade (g)', Stifte: 'Stifte', Groesse_mm: 'Grösse (mm)', Linien: 'Linien', Gipfel: 'Gipfel',
+  Docht_mm: 'Docht (mm)', Gipfelversatz_mm: 'Gipfel neben der Mitte (mm)',
 };
 const INFO_HIDE = ['Wuerfel', 'Material', 'Volumen_cm3', 'Gewicht_Beton_kg', 'Silikon_cm3'];
 
 function materialHTML(m) {
   if (!m) return '';
   const w = g => g >= 1000 ? nf(g / 1000, 2) + ' kg' : nf(g) + ' g';
-  const sil = m.Art === 'Silikon';
-  return `<div class="material"><b>${sil ? t('Benötigtes Silikon') : t('Benötigter Beton / Zement')}</b>
+  const sil = m.Art === 'Silikon', wax = m.Art === 'Wachs';
+  return `<div class="material"><b>${sil ? t('Benötigtes Silikon') : wax ? t('Benötigtes Wachs') : t('Benötigter Beton / Zement')}</b>
     <div>${t('{v} cm³ ≈ {w}', { v: nf(m.cm3), w: w(m.g) })}${m.Ohne_cm3 ? ' ' + t('mit Spareinsatz') : ''}</div>
     ${m.Ohne_cm3 ? `<div>${t('{v} cm³ ≈ {w}', { v: nf(m.Ohne_cm3), w: w(m.Ohne_g) })} ${t('ohne Spareinsatz')}</div>` : ''}
     <div><b>${t('mit 10 % Reserve: {v} cm³ ≈ {w}', { v: nf(m.Reserve_cm3), w: w(m.Reserve_g) })}</b></div>
     <div class="hint">${sil ? t('Gewicht bei {d} g/cm³. Bei Mischverhältnis 1:1 je {h} Komponente A und B, sonst laut Hersteller.', { d: nf(m.Dichte, 1), h: w(m.Reserve_g / 2) })
+      : wax ? t('Gewicht bei {d} g/cm³. Das Wachs schrumpft beim Erkalten, die Reserve dient zum Nachgiessen.', { d: nf(m.Dichte, 1) })
       : t('Gewicht bei {d} g/cm³, angemischt.', { d: nf(m.Dichte, 1) })}</div></div>`;
 }
 function showResult(folder, r) {
@@ -590,6 +608,7 @@ function save() { localStorage.setItem(STORE, JSON.stringify({ ...S, source: $('
   const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
   S = {
     kerze: { ...D.kerze, ...(saved.kerze || {}) },
+    wachs: { ...D.wachs, ...(saved.wachs || {}) },
     eis: { ...D.eis, active: 0, ...fixOld(saved.eis ? { ...saved.eis } : {}) },
     schoko: { ...D.schoko, active: 0, ...(saved.schoko || {}) },
     linien: { ...D.linien, peakList: [], sortKey: 'ele', ...(saved.linien || {}) },

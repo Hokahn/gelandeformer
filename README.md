@@ -13,7 +13,7 @@ Geländeformer turns real terrain from anywhere on Earth into 3D-printable molds
 
 ## What you can make
 
-The app has four modes: a concrete candle holder, a silicone ice cube tray, a silicone chocolate mold and contour lines for the laser cutter. For each run you get the STL files of every printed part and the amount of concrete, silicone or chocolate you need. A PDF guide leads you from printing to demolding. You can save your settings and load them again.
+The app has five modes: a concrete candle holder, a wax candle, a silicone ice cube tray, a silicone chocolate mold and contour lines for the laser cutter. For each run you get the STL files of every printed part and the amount of concrete, silicone or chocolate you need. A PDF guide leads you from printing to demolding. You can save your settings and load them again.
 
 Every cube or praline ends at the same height. A flatter mountain gets a higher base. If the terrain is too high, the mold keeps the summit and flattens the valleys.
 
@@ -71,7 +71,7 @@ It uses swisstopo swissALTI3D (2 m) in Switzerland and Copernicus GLO-30 (30 m) 
 
 ### What can I make?
 
-You can make a one-piece concrete candle holder, a silicone ice cube tray, a silicone chocolate mold or laser-ready contour lines (SVG for LightBurn).
+You can make a one-piece concrete candle holder, a one-piece mold for a wax candle, a silicone ice cube tray, a silicone chocolate mold or laser-ready contour lines (SVG for LightBurn).
 
 ### Which printer and material do I need?
 
@@ -112,13 +112,15 @@ All results go to the folder `ausgabe/` next to the .exe or the program folder, 
 
 The app stores downloaded data in `cache/`. The second run in the same area is fast. If data is missing (for example outside Switzerland with swisstopo), the app adds Copernicus data automatically. Peak names come from Wikidata, with OpenStreetMap as a fallback.
 
-### The four modes
+### The five modes
 
 Candle holder: a one-piece mold for concrete or cement, with the terrain upside down at the bottom of the mold. You set the shape (circle, polygon, rectangle), the size, the scale and the vertical exaggeration (fixed, or automatic from the total height). You can place any number of candles freely, or let the app put them on flat, low spots. All edges (rim, candle hole rim, candle hole floor, corners) are rounded. You set how much concrete stays below each candle hole (default 8 mm). If the terrain is too low for the hole depth, the app raises the whole surface, so no collar forms around the candle. The result shows by how much. The output is `Form.stl` and a preview of the cast as STL and image. The result shows how much concrete or cement you need (volume and weight, also with a 10 % reserve).
 
 Plaster saver (Expert section): the app also builds a rough, low-poly insert, `Insert.stl`, that you print in PETG or PLA and leave inside the cast. It keeps at least 5 mm of plaster (adjustable) to the sides and the terrain, and 10 mm to the candle holes. A removable holder, `Holder.stl`, rests on the mold rim. Its three pins keep the insert 3 mm (adjustable) below the fill level, so plaster covers it. Fill the mold half, dip the insert in on the holder, top up and weigh the holder down, because the insert floats. After setting, pull the holder off and fill the three small holes in the underside.
 
 Proven in the first cast (photos above): print the mold in TPU 95A. A storm lighter burns off the fine TPU strings before casting. Put Glorex mold release agent on the inside. Cast with Raysin 200. A massage gun held against the mold vibrates the air bubbles out.
+
+Wax candle: a one-piece mold for a candle in the shape of a mountain. The terrain lies upside down at the bottom of the mold, and the wick runs through a small hole under the summit. The wick sits in the middle, so put the summit you want in the middle of the map. A rounded ring around the mountain catches melted wax. In the Expert section you set the width of the ring (x) and the thickness of the wax under it (y). The base height sets the height of the flat rim and of the foot of the mountain. The result shows how much wax you need and how long the wick must be. A PDF guide leads you from printing to the finished candle. This mode is new and not yet cast in real life.
 
 Ice cube tray: a silicone mold with a grid of your choice (columns x rows). Add mountains with + Mountain (it jumps to the next peak). Set the scale of each mountain with the pink dot or as a number. The vertical exaggeration is automatic (it fits the cube height) or fixed. All summits end at the same height. The total height counts first, then the minimum base, then the exaggeration (automatic between min and max, or fixed). If a flat mountain stays below, the app raises its base. If the terrain is too high for the height, the app lays the lowest parts flat on the base, so the summit stays sharp. Next to the scale of each mountain you set how often it appears in the mold. The output is the outer mold, the PETG frame and the core (lid) as STL, with a silicone preview and an image. The result shows how much silicone you need (volume and weight, with a 10 % reserve, and per component for a 1:1 mix).
 

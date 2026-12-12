@@ -5,6 +5,6 @@ pillow
 matplotlib
 requests
 pyproj
-manifold3d
+manifold3d<4
 shapely
 flask

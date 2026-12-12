@@ -14,7 +14,7 @@ def wait(check, seconds):
             r = check()
             if r:
                 return r
-        except requests.ConnectionError:
+        except (requests.ConnectionError, requests.Timeout):  # a busy job can keep the server from answering for a while
             pass
         time.sleep(2)
     raise TimeoutError

@@ -25,7 +25,7 @@ DEFAULTS = dict(
     draft=3.0, fillet=2.0, wall=4.0, floor=5.0, gap=14.0, plate_t=7.0, label='', grid=0.15, source='auto',
     rim=10.0, corner=15.0,          # silicone around the outer cups and corner radius: room for anchors in the frame
     pin_d=4.0, pin_press=0.1, pin_slip=0.4, pin_depth=10.0,  # steel dowel pins: press fit in the form, loose elsewhere
-    label_depth=1.4,
+    label_depth=1.4, lowpoly=0.0,  # lowpoly: terrain grid in mm (0 = original)
     lid=False, lid_clear=0.3, lid_top=2.5, lid_wall=2.5, lid_lip=5.0, lid_round=2.0,  # sliding PETG lid over the open ice
 )
 # chocolate: small pralines, free grid, round or n-gon, no frame in the silicone
@@ -141,7 +141,7 @@ def ice_cube(c, p, tt, top):
     h2 = h - rho + np.sqrt(np.maximum(rho ** 2 - (rho - dd) ** 2, 0))
     h2 = np.where(d < 0, h - rho, h2)
     hmax = float(h2[rr <= R - h2 * tan].max())
-    hf = heightfield(T.X, T.Y, h2, -1.0)
+    hf = heightfield(T.X, T.Y, h2, -1.0, p['lowpoly'])
     cone = m3.Manifold.cylinder(hmax + 3, R + tan, R - (hmax + 2) * tan, segments(p)).translate((0, 0, -1))
     info = dict(name=c.get('name', ''), Massstab=f'1:{scale_den:.0f}', Ueberhoehung=round(sv / T.s, 2),
                 Hoehe_mm=round(hmax, 1), Sockel_mm=round(base, 1), Gelaende_m=f'{lo:.0f}–{hi:.0f}')
@@ -525,5 +525,6 @@ if __name__ == '__main__':
     r = generate(dict(count=6, cubes=cubes, grid=0.5, label='Test'), '../ausgabe/_test_eis')
     print(r['info'])
     assert len(r['info']['Wuerfel']) == 6
+    assert len(generate(dict(count=6, cubes=cubes, grid=0.5, lowpoly=3), '../ausgabe/_test_eis')['info']['Wuerfel']) == 6  # low poly runs
     lid, size = _lid(dict(DEFAULTS), 88.0, 88.0, 10.0, -4.76)   # sliding lid: fits around the frame, never touches it
     assert size == (181.6, 181.6) and (lid ^ slab(rrect(88.0, 88.0, 10.0), -4.76, -2.24)).volume() < 0.01

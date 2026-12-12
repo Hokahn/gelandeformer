@@ -10,7 +10,7 @@ from matplotlib.colors import LightSource
 from i18n import tr, num, weight
 from common import save_settings
 from common import (outline_mm, half_extent, cross_section, drafted_prism, Terrain, quarter_drop,
-                    heightfield, save_stl, on_bed, hole_solid, SEG)
+                    heightfield, coarse, save_stl, on_bed, hole_solid, SEG)
 
 DEFAULTS = dict(
     lon=7.996, lat=46.565, shape='circle', n=6, rot=0.0, size_w=160.0, size_h=120.0,
@@ -18,11 +18,12 @@ DEFAULTS = dict(
     candles=[], fillet=2.0, draft=1.5, wall=3.0, floor=2.0, grid=0.2, source='auto',
     pad_rim=5.0, blend=8.0, min_bottom=8.0,
     core=False, core_wall=5.0, core_sink=3.0,  # plaster saver: printed insert that stays in the cast
+    shell=3.0, shell_poly=3.0, lowpoly=0.0,  # hollow mold: wall thickness (0 = solid block), low poly of its outside; low poly of the terrain (mm, 0 = original)
 )
 # wax candle: same one-piece mold, wick hole under the summit, catch ring around the mountain
 WAX_DEFAULTS = dict(
     DEFAULTS, kind='wachs', lon=8.00527, lat=46.57758, size_w=90.0, scale_den=50000.0, base=12.0, floor=3.0,  # Eiger summit in the middle
-    groove_w=10.0, groove_y=5.0, lip=3.0, wick_d=2.0, blend=18.0,  # ring: width x, wax under it y, flat rim outside it; wick hole; wide foot
+    groove_w=10.0, groove_y=5.0, lip=3.0, wick_d=2.0, blend=18.0, wicks=[],  # ring: width x, wax under it y, flat rim outside it; wick hole; wide foot; wicks: [{lon, lat}], none = one in the middle
 )
 WAX_DENSITY = 0.9  # g/cm³, paraffin and soy wax
 
@@ -87,6 +88,22 @@ def auto_place(p, log=print):
 
 
 PIN_D, PIN_HOLE, PIN_DEPTH, COLLAR_D = 5.0, 5.3, 6.0, 8.0  # holder pins: loose enough to pull out after setting
+
+
+def _hollow(p, T, H, cs, outer, mold, Hmax, L, tan):
+    """Hollow mold: the wall follows the terrain at `shell` mm (outside in low poly) and stays open underneath,
+    plus a plain ring wall around the mouth. Saves material and makes the mold easy to flex."""
+    t, step = float(p['shell']), max(float(p['shell_poly']), T.g)
+    X, Y, Hc = coarse(T.X, T.Y, H, step, ndimage.maximum_filter)  # keeps every peak
+    r = t + step  # a ball of this radius rolled over the terrain: the wall is never thinner than t
+    n = int(np.ceil(r / step))
+    dx = np.arange(-n, n + 1) * step
+    d2 = dx[:, None] ** 2 + dx[None, :] ** 2
+    ball = np.where(d2 <= r * r, np.sqrt(np.maximum(r * r - d2, 0)) - r + t, 0.0)
+    Ho = ndimage.grey_dilation(Hc, footprint=d2 <= r * r, structure=ball, mode='nearest')
+    shell = heightfield(X, Y, Ho, -1.0).rotate((180, 0, 0)).translate((0, 0, L))
+    mouth = drafted_prism(cs, -1, L + 1, (Hmax + 2) * tan, -(L - Hmax - 1) * tan).rotate((180, 0, 0)).translate((0, 0, L))
+    return (mold ^ shell) + (outer - mouth)
 
 
 def _core(p, T, inside, H, cs, holes, Hmax, L, tan):
@@ -195,15 +212,21 @@ def generate(p, out_dir, log=print):
     Hmax = float(H[inside].max())
     log(tr('Gelände: {lo}–{hi} m, Überhöhung {ex}x, Höhe {h} mm', lo=f'{lo:.0f}', hi=f'{hi:.0f}', ex=f'{sv / T.s:.2f}', h=f'{Hmax:.1f}'))
     if wax:
+        wicks = []  # (x, y, terrain height) of every wick; none given = one wick in the middle
+        for w in p.get('wicks') or [dict(lon=p['lon'], lat=p['lat'])]:
+            x, y = T.ll_to_mm(w['lon'], w['lat'])
+            j = np.unravel_index(np.argmin(np.hypot(T.X - x, T.Y - y)), H.shape)
+            if not inside[j]:
+                raise ValueError(tr('Ein Docht liegt ausserhalb der Form.'))
+            wicks.append((x, y, float(H[j])))
         j = np.unravel_index(np.argmax(np.where(inside, H, -np.inf)), H.shape)
-        offset = float(np.hypot(T.X[j], T.Y[j]))
-        if offset > 0.15 * d.max():
-            log(tr('Der Gipfel liegt {o} mm neben der Mitte. Karte auf den Gipfel zentrieren, sonst brennt die Kerze schief ab.', o=f'{offset:.0f}'))
-        H0 = float(H[np.unravel_index(np.argmin(np.hypot(T.X, T.Y)), H.shape)])  # height at the wick
+        offset = float(np.hypot(T.X[j] - wicks[0][0], T.Y[j] - wicks[0][1]))
+        if len(wicks) == 1 and offset > 0.15 * d.max():
+            log(tr('Der Gipfel liegt {o} mm neben dem Docht. Den Docht auf den Gipfel setzen, sonst brennt die Kerze schief ab.', o=f'{offset:.0f}'))
 
     log(tr('Volumenmodell rechnen ...'))
     cs = cross_section(poly, rho)
-    hf = heightfield(T.X, T.Y, H, -1.0)
+    hf = heightfield(T.X, T.Y, H, -1.0, p['lowpoly'])
     outline = drafted_prism(cs, -1, Hmax + 2, (Hmax + 2) * tan, 0)
     concrete = hf ^ outline
     for px, py, h_pad, d, depth, rp in holes:
@@ -215,8 +238,10 @@ def generate(p, out_dir, log=print):
     # the cast is turned over about x, which mirrors its outline in y: the wall must be mirrored too (odd n-gons, rotation)
     outer = drafted_prism(cs.mirror((0, 1)), 0, L, p['wall'], p['wall'] + (L + 1) * tan)
     mold = outer - inv
-    if wax:  # wick hole through the floor, under the middle of the mountain (the middle maps to itself when turned over)
-        mold = mold - m3.Manifold.cylinder(L - H0 + 1.5, p['wick_d'] / 2, circular_segments=32).translate((0, 0, -1))
+    if p['shell'] > 0:
+        mold = _hollow(p, T, H, cs, outer, mold, Hmax, L, tan)
+    for x, y, h in wicks if wax else []:  # wick hole through the floor under each summit (y is mirrored when turned over)
+        mold = mold - m3.Manifold.cylinder(L - h + 1.5, p['wick_d'] / 2, circular_segments=32).translate((x, -y, -1))
     core = None
     if p['core']:
         core, holder = _core(p, T, inside, H, cs, holes, Hmax, L, tan)
@@ -238,13 +263,15 @@ def generate(p, out_dir, log=print):
         fn_holder = tr('Halter.stl')
         save_stl(on_bed(holder), f'{out_dir}/{fn_holder}'); files[tr('Halter für den Einsatz (drucken)')] = fn_holder
     info = dict(Massstab=f"1:{p['scale_den']:.0f}", Ueberhoehung=round(sv / T.s, 2), Hoehe_mm=round(Hmax, 1),
-                Formhoehe_mm=round(L, 1), Gelaende_m=f'{lo:.0f}–{hi:.0f}', Volumen_cm3=round(vol),
+                Formhoehe_mm=round(L, 1), Form_cm3=round(mold.volume() / 1000), Gelaende_m=f'{lo:.0f}–{hi:.0f}', Volumen_cm3=round(vol),
                 Gewicht_Beton_kg=round(vol * CONCRETE_DENSITY / 1000, 2), Kerzen=len(holes),
                 Material=material('Beton', vol, CONCRETE_DENSITY))
     if wax:
         for k in ('Gewicht_Beton_kg', 'Kerzen'):
             del info[k]
-        info.update(Material=material('Wachs', vol, WAX_DENSITY), Docht_mm=int(np.ceil((L + 30) / 10) * 10), Gipfelversatz_mm=round(offset))
+        info.update(Material=material('Wachs', vol, WAX_DENSITY), Docht_mm=int(np.ceil((L + 30) / 10) * 10), Dochte=len(wicks))
+        if len(wicks) == 1:
+            info['Gipfelversatz_mm'] = round(offset)
     if core is not None:  # shown next to the amount with the insert
         info['Material'].update(Ohne_cm3=round(full), Ohne_g=round(full * CONCRETE_DENSITY))
     if lift > 0:
@@ -252,7 +279,7 @@ def generate(p, out_dir, log=print):
     if core is not None:
         # buoyancy in wet plaster (about 1.8 g/cm³) minus the weight of the hollow print
         info.update(Gespart_cm3=round(full - vol), Beschweren_g=int(round(core.volume() / 1000 * 1.6, -1)) + 50)
-    _preview(T, H, inside, poly, holes, info, out_dir, fn_prev, wick=wax)
+    _preview(T, H, inside, poly, holes, info, out_dir, fn_prev, wick=[w[:2] for w in wicks] if wax else [])
     files[tr('Vorschau')] = fn_prev
     files[tr('Anleitung (PDF)')] = _guide_wax(p, info, out_dir, fn_mold, fn_prev) if wax else _guide(p, info, holes, out_dir, fn_mold, fn_prev)
     files[tr('Einstellungen (zum Wiederladen)')] = save_settings(out_dir, 'wachs' if wax else 'kerze', p, info)
@@ -274,6 +301,7 @@ def material(kind, cm3, density):
 
 
 def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
+    ns = tr('mit Stützen (Baumstützen reichen)') if p.get('shell', 0) > 0 else tr('ohne Stützen')  # the hollow mold needs them under the rim
     import guide
     size = f"{p['size_w']:g} × {p['size_h']:g} mm" if p['shape'] == 'rect' else f"Ø {p['size_w']:g} mm"
     fn = tr('Anleitung.pdf')
@@ -287,12 +315,12 @@ def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
                (tr('Gelände'), f"{info['Gelaende_m']} m"), (tr('Höhe Giessling'), f"{num(info['Hoehe_mm'])} mm"),
                (tr('Formhöhe'), f"{num(info['Formhoehe_mm'])} mm")]
               + [(tr('Kerze {n}', n=i + 1), tr('Loch Ø {d} mm, {t} mm tief', d=num(h[3]), t=num(h[4]))) for i, h in enumerate(holes)],
-        parts=[(fn_mold, tr('drucken: PETG oder PLA, Öffnung nach oben, ohne Stützen. Oder TPU (95A): Die biegsame Form lässt sich leichter vom Beton lösen.'))]
+        parts=[(fn_mold, tr('drucken: PETG oder PLA, Öffnung nach oben, {s}. Oder TPU (95A): Die biegsame Form lässt sich leichter vom Beton lösen.', s=ns))]
               + ([(tr('Einsatz.stl'), tr('drucken: PETG (hitzefester) oder PLA, flache Seite unten, ohne Stützen, 2 Wände, 5 % Füllung. Er bleibt im Giessling.')),
                  (tr('Halter.stl'), tr('drucken: Stifte nach oben, ohne Stützen. Er wird nach dem Abbinden wieder abgezogen.'))] if saver else []),
         material=info['Material'],
-        steps=[tr('Die Form ({f}) drucken: PETG oder PLA, mit der Öffnung nach oben, ohne Stützen. 3–4 Wände und 15–20 % Füllung '
-                  'reichen; eine Schichthöhe von 0,12–0,16 mm zeigt das Gelände feiner.', f=fn_mold),
+        steps=[tr('Die Form ({f}) drucken: PETG oder PLA, mit der Öffnung nach oben, {s}. 3–4 Wände und 15–20 % Füllung '
+                  'reichen; eine Schichthöhe von 0,12–0,16 mm zeigt das Gelände feiner.', f=fn_mold, s=ns),
                tr('Feine Fäden vom Druck (vor allem bei TPU) kurz mit einem Sturmfeuerzeug abflammen, sonst zeichnen sie sich im '
                   'Giessling ab. Nur kurz darüberfahren, damit die Form nicht schmilzt.'),
                tr('Die Form innen dünn mit Trennmittel einreiben, zum Beispiel Formentrennmittel (bewährt: Glorex), Trennspray oder '
@@ -321,6 +349,7 @@ def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
 
 
 def _guide_wax(p, info, out_dir, fn_mold, fn_prev):
+    ns = tr('mit Stützen (Baumstützen reichen)') if p.get('shell', 0) > 0 else tr('ohne Stützen')  # the hollow mold needs them under the rim
     import guide
     size = f"{p['size_w']:g} × {p['size_h']:g} mm" if p['shape'] == 'rect' else f"Ø {p['size_w']:g} mm"
     fn = tr('Anleitung.pdf')
@@ -333,15 +362,15 @@ def _guide_wax(p, info, out_dir, fn_mold, fn_prev):
                (tr('Formhöhe'), f"{num(info['Formhoehe_mm'])} mm"),
                (tr('Rinne'), tr('Breite {x} mm, Wachs darunter {y} mm dick', x=num(p['groove_w']), y=num(min(p['groove_y'], p['base'])))),
                (tr('Docht'), tr('Loch Ø {d} mm, Länge mindestens {l} mm', d=num(p['wick_d']), l=info['Docht_mm']))],
-        parts=[(fn_mold, tr('drucken: TPU (95A), Öffnung nach oben, ohne Stützen. Die biegsame Form lässt sich leichter von der Kerze lösen.'))],
+        parts=[(fn_mold, tr('drucken: TPU (95A), Öffnung nach oben, {s}. Die biegsame Form lässt sich leichter von der Kerze lösen.', s=ns))],
         material=info['Material'],
-        steps=[tr('Die Form ({f}) drucken: TPU (95A), mit der Öffnung nach oben, ohne Stützen. 3–4 Wände und 15–20 % Füllung reichen. '
+        steps=[tr('Die Form ({f}) drucken: TPU (95A), mit der Öffnung nach oben, {s}. 3–4 Wände und 15–20 % Füllung reichen. '
                   'Eine Schichthöhe von 0,12–0,16 mm zeigt das Gelände feiner. Das Dochtloch bei Bedarf mit einem {d}-mm-Bohrer säubern.',
-                  f=fn_mold, d=num(p['wick_d'])),
+                  f=fn_mold, d=num(p['wick_d']), s=ns),
                tr('Den Docht von innen nach unten durch das Loch unter dem Gipfel fädeln. Unten sollte etwa ein Zentimeter herausragen. '
                   'Das Loch von aussen mit Knetmasse, Heissleim oder Dichtmasse verschliessen, sonst läuft Wachs aus.'),
                tr('Den Docht oben straff über die Formöffnung spannen: an einem Holzstäbchen oder Bleistift festklemmen, das quer über der Form liegt. '
-                  'Der Docht muss in der Mitte senkrecht stehen.'),
+                  'Jeder Docht muss senkrecht stehen.'),
                tr('Die Form innen hauchdünn mit Silikonspray als Trennmittel einsprühen. Überschuss abwischen, sonst gibt es Flecken im Wachs.'),
                tr('Das Wachs ({g} mit Reserve) im Wasserbad schmelzen und Farbe oder Duft nach Packungsangabe zugeben. Nur so heiss giessen, wie die Packung es verlangt. '
                   'Sojawachs braucht meist etwa 55–60 °C, Paraffin etwa 65–70 °C. Zu heisses Wachs verformt die Form.',
@@ -361,7 +390,7 @@ def _guide_wax(p, info, out_dir, fn_mold, fn_prev):
     return fn
 
 
-def _preview(T, H, inside, poly, holes, info, out_dir, fn_prev, wick=False):
+def _preview(T, H, inside, poly, holes, info, out_dir, fn_prev, wick=()):
     Hc = H.copy()
     for px, py, h_pad, d, depth, rp in holes:
         Hc[rp <= d / 2] = h_pad - depth
@@ -375,8 +404,8 @@ def _preview(T, H, inside, poly, holes, info, out_dir, fn_prev, wick=False):
     a = np.linspace(0, 2 * np.pi, 100)
     for px, py, h_pad, d, depth, rp in holes:
         ax.plot(px + d / 2 * np.cos(a), py + d / 2 * np.sin(a), color='#0bd', lw=2)
-    if wick:
-        ax.plot(0, 0, 'o', color='#0bd', ms=7)
+    for x, y in wick:
+        ax.plot(x, y, 'o', color='#0bd', ms=7)
     ax.set_title(tr('Draufsicht Giessling (Norden oben, mm)')); ax.set_aspect('equal')
     ax2 = fig.add_subplot(1, 2, 2, projection='3d')
     st = max(1, int(Hn.shape[0] / 220))
@@ -423,6 +452,17 @@ if __name__ == '__main__':
     # a hole deeper than the terrain is high raises everything by the same amount
     deep = generate(dict(p, candles=[dict(p['candles'][0], depth=40)]), '../ausgabe/_test_kerze')
     assert deep['info']['Angehoben_mm'] > 0 and deep['info']['Hoehe_mm'] > r['info']['Hoehe_mm']
+    # hollow mold: saves material, keeps the candle posts, and low poly makes the terrain coarser
+    solid = generate(dict(p, shell=0), '../ausgabe/_test_kerze')
+    assert r['info']['Form_cm3'] < 0.8 * solid['info']['Form_cm3']
+    lp = generate(dict(p, lowpoly=4), '../ausgabe/_test_kerze')
+    assert lp['info']['Hoehe_mm'] > 40
     wx = generate_wax(dict(grid=0.8), '../ausgabe/_test_wachs')
     print(wx['info'])
     assert wx['info']['Material']['Art'] == 'Wachs' and wx['info']['Docht_mm'] > 40 and wx['info']['Gipfelversatz_mm'] < 15
+    two = generate_wax(dict(grid=0.8, wicks=[dict(lon=8.00527, lat=46.57758), dict(lon=7.9973, lat=46.5585)]), '../ausgabe/_test_wachs')
+    assert two['info']['Dochte'] == 2 and 'Gipfelversatz_mm' not in two['info']
+    try:
+        generate_wax(dict(grid=0.8, wicks=[dict(lon=9.0, lat=47.0)]), '../ausgabe/_test_wachs'); raise SystemExit('wick outside accepted')
+    except ValueError:
+        pass

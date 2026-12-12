@@ -88,6 +88,7 @@ const LAYOUT = { 4: [2, 2], 6: [3, 2], 8: [4, 2] };  // ice trays from before th
 const fixOld = q => { if (q && q.count && !q.cols && LAYOUT[q.count]) [q.cols, q.rows] = LAYOUT[q.count]; return q; };
 const times = c => Math.max(1, parseInt(c.times) || 1);
 const SHAPE = { key: 'shape', label: 'Form', type: 'select', options: { circle: 'Kreis', ngon: 'N-Eck', rect: 'Rechteck' } };
+const LOWPOLY = { key: 'lowpoly', label: 'Low Poly (0 = Original)', type: 'range', min: 0, max: 50, step: 0.5, unit: 'mm' };
 const F = {
   kerze: [
     ['Form', [
@@ -113,8 +114,11 @@ const F = {
       { key: 'core', label: 'Gipssparmodus (Einsatz drucken)', type: 'check' },
       { key: 'core_wall', label: 'Gipswand um den Einsatz', type: 'num', step: 0.5, min: 1, unit: 'mm', show: p => p.core },
       { key: 'core_sink', label: 'Gipsdecke unter dem Einsatz', type: 'num', step: 0.5, min: 1, unit: 'mm', show: p => p.core },
+      { key: 'shell', label: 'Hohle Form: Wandstärke (0 = massiv)', type: 'num', step: 0.5, min: 0, unit: 'mm' },
+      { key: 'shell_poly', label: 'Hohle Form: Low Poly aussen', type: 'num', step: 0.5, min: 0.5, unit: 'mm', show: p => p.shell > 0 },
       { key: 'pad_rim', label: 'Flacher Rand um die Kerze', type: 'num', step: 0.5, min: 0, unit: 'mm' },
       { key: 'blend', label: 'Breite des Übergangs', type: 'num', step: 0.5, min: 0.5, unit: 'mm' },
+      LOWPOLY,
       { key: 'grid', label: 'Auflösung', type: 'num', step: 0.05, unit: 'mm' },
     ]],
   ],
@@ -151,6 +155,7 @@ const F = {
       { key: 'lid_round', label: 'Deckel: Kantenrundung', type: 'num', step: 0.5, unit: 'mm', show: p => p.lid },
       { key: 'label', label: 'Gravur im Rahmen', type: 'text' },
       { key: 'label_depth', label: 'Gravurtiefe', type: 'num', step: 0.2, unit: 'mm' },
+      LOWPOLY,
       { key: 'grid', label: 'Auflösung', type: 'num', step: 0.05, unit: 'mm' },
     ]],
   ],
@@ -181,6 +186,7 @@ const F = {
       { key: 'pin_depth', label: 'Stifte: Tiefe in der Aussenform', type: 'num', step: 0.5, unit: 'mm' },
       { key: 'pin_press', label: 'Stifte: Zugabe Presssitz', type: 'num', step: 0.05, unit: 'mm' },
       { key: 'pin_slip', label: 'Stifte: Spiel beim Aufsetzen', type: 'num', step: 0.05, unit: 'mm' },
+      LOWPOLY,
       { key: 'grid', label: 'Auflösung', type: 'num', step: 0.05, unit: 'mm' },
     ]],
   ],
@@ -222,15 +228,15 @@ F.wachs = [
     { key: 'lip', label: 'Flacher Rand aussen', type: 'num', step: 0.5, min: 0, unit: 'mm' },
   ]],
   ['Docht', [{ key: 'wick_d', label: 'Dochtloch Ø', type: 'num', step: 0.1, min: 0.5, unit: 'mm' }]],
-  ['Form-Details', F.kerze[2][1].filter(f => ['fillet', 'draft', 'wall', 'floor', 'blend', 'grid'].includes(f.key))],
+  ['Form-Details', F.kerze[2][1].filter(f => ['fillet', 'draft', 'wall', 'floor', 'blend', 'shell', 'shell_poly', 'lowpoly', 'grid'].includes(f.key))],
 ];
 
 // the few fields most runs need; everything else sits in the Expert section
 const STD = {
-  kerze: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'exag', 'base'],
-  wachs: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'exag', 'base'],
-  eis: ['cols', 'rows', 'cube_d', 'cube_h', 'lid'],
-  schoko: ['shape', 'n', 'cols', 'rows', 'cube_d', 'cube_h'],
+  kerze: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'exag', 'base', 'lowpoly'],
+  wachs: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'exag', 'base', 'lowpoly'],
+  eis: ['cols', 'rows', 'cube_d', 'cube_h', 'lid', 'lowpoly'],
+  schoko: ['shape', 'n', 'cols', 'rows', 'cube_d', 'cube_h', 'lowpoly'],
   linien: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'interval', 'labels'],
 };
 let expertOpen = false;
@@ -261,6 +267,10 @@ function renderFields() {
         el.value = String(p[f.key]);
       } else if (f.type === 'check') {
         el = document.createElement('input'); el.type = 'checkbox'; el.checked = !!p[f.key];
+      } else if (f.type === 'range') {
+        el = document.createElement('input'); el.type = 'range';
+        el.min = f.min; el.max = f.max; el.step = f.step; el.value = p[f.key];
+        el.oninput = () => { el.nextSibling.textContent = el.value + ' ' + f.unit; };
       } else {
         el = document.createElement('input'); el.type = f.type === 'text' ? 'text' : 'number';
         if (f.step) el.step = f.step; if (f.min !== undefined) el.min = f.min;
@@ -274,7 +284,7 @@ function renderFields() {
         p[f.key] = v; save(); renderFields(); draw();
       };
       row.appendChild(el);
-      const u = val(f, p, 'unit');
+      const u = f.type === 'range' ? p[f.key] + ' ' + f.unit : val(f, p, 'unit');
       if (u) { const s = document.createElement('span'); s.className = 'unit'; s.textContent = u; row.appendChild(s); }
       g.appendChild(row);
     }
@@ -310,7 +320,19 @@ function renderExtra() {
     $('#autoc').onclick = autoPlace;
     hint(t('Klick auf die Karte setzt die Mitte. Rosa Punkt am Rand ziehen = Grösse/Massstab. Kerzen (blau) frei verschieben.'));
   } else if (mode === 'wachs') {
-    hint(t('Klick auf die Karte setzt die Mitte. Der Docht sitzt in der Mitte: Den gewünschten Gipfel in die Kartenmitte legen. Rosa Punkt am Rand ziehen = Grösse/Massstab.'));
+    box.innerHTML = `<h3>${t('Dochte')}</h3>`;
+    p.wicks.forEach((w, i) => {
+      const it = document.createElement('div'); it.className = 'item';
+      it.innerHTML = `<div class="head"><b>${t('Docht {n}', { n: i + 1 })}</b><span style="flex:1"></span>${p.wicks.length > 1 ? `<button title="${t('Entfernen')}">✕</button>` : ''}</div>`;
+      const del = it.querySelector('button');
+      if (del) del.onclick = () => { p.wicks.splice(i, 1); save(); renderExtra(); draw(); };
+      box.appendChild(it);
+    });
+    const b = document.createElement('div'); b.className = 'btns';
+    b.innerHTML = `<button id="addw">${t('+ Docht')}</button>`;
+    box.appendChild(b);
+    $('#addw').onclick = () => { p.wicks.push({ lat: p.lat, lon: p.lon }); save(); renderExtra(); draw(); };
+    hint(t('Klick auf die Karte setzt die Mitte. Dochte (blau) frei verschieben, je einen unter jeden Gipfel. Rosa Punkt am Rand ziehen = Grösse/Massstab.'));
   } else if (isCubes(mode)) {
     const used = p.cubes.reduce((a, c) => a + times(c), 0);
     box.innerHTML = `<h3>${t(mode === 'schoko' ? 'Berge ({n} ausgewählt, {s} von {c} Mulden)' : 'Berge ({n} ausgewählt, {s} von {c} Würfeln)', { n: p.cubes.length, s: used, c: cavities(p) })}</h3>`;
@@ -399,6 +421,12 @@ function draw() {
     const ll = e.target.getLatLng(); const [x, y] = toM(c, ll.lat, ll.lng);
     p.scale_den = Math.round(Math.hypot(x, y) / Math.hypot(...v0) * 1000 / 50) * 50; save(); renderFields(); draw();
   });
+  if (mode === 'wachs') {
+    p.wicks.forEach((w, i) => {
+      const wm = L.marker([w.lat, w.lon], { draggable: true, icon: dot('cmark', 12) }).addTo(layer).bindTooltip(t('Docht {n}', { n: i + 1 }));
+      wm.on('dragend', e => { const ll = e.target.getLatLng(); w.lat = ll.lat; w.lon = ll.lng; save(); draw(); });
+    });
+  }
   if (mode === 'kerze') {
     p.candles.forEach((cd, i) => {
       L.circle([cd.lat, cd.lon], { radius: cd.d / 2 * k, color: '#0bd', weight: 3, fillOpacity: .15, interactive: false }).addTo(layer);
@@ -420,6 +448,7 @@ function moveCentre(ll) {
   const dx = ll.lat - p.lat, dy = ll.lng - p.lon;
   p.lat = ll.lat; p.lon = ll.lng;
   if (mode === 'kerze') p.candles.forEach(c => { c.lat += dx; c.lon += dy; });  // candles move with the shape
+  if (mode === 'wachs') p.wicks.forEach(w => { w.lat += dx; w.lon += dy; });  // so do the wicks
   save(); if (mode === 'linien') renderExtra(); draw();
 }
 
@@ -524,7 +553,7 @@ const INFO = {
   Massstab: 'Massstab', Ueberhoehung: 'Überhöhung', Hoehe_mm: 'Höhe (mm)', Formhoehe_mm: 'Formhöhe (mm)', Angehoben_mm: 'Angehoben (mm)', Gespart_cm3: 'Gespart (cm³)', Beschweren_g: 'Beschweren (g)', Gelaende_m: 'Gelände (m)',
   Kerzen: 'Kerzen', Becher_tiefe_mm: 'Bechertiefe (mm)', Wand_unten_mm: 'Wand unten (mm)', Eis_cm3: 'Eis (cm³)',
   Rahmen_mm: 'Rahmen (mm)', Verankerungen: 'Verankerungen', Mulden: 'Mulden', Schokolade_g: 'Schokolade (g)', Stifte: 'Stifte', Groesse_mm: 'Grösse (mm)', Linien: 'Linien', Gipfel: 'Gipfel',
-  Docht_mm: 'Docht (mm)', Gipfelversatz_mm: 'Gipfel neben der Mitte (mm)',
+  Form_cm3: 'Form (cm³)', Docht_mm: 'Docht (mm)', Gipfelversatz_mm: 'Gipfel neben der Mitte (mm)',
 };
 const INFO_HIDE = ['Wuerfel', 'Material', 'Volumen_cm3', 'Gewicht_Beton_kg', 'Silikon_cm3'];
 
@@ -585,6 +614,7 @@ $('#loadcfg').onchange = async () => {
     delete q.source;
     if (m === 'linien') { q.peakList = (q.peaks || []).map(k => ({ ...k, on: true, inside: true })); delete q.peaks; }
     S[m] = { ...S[m], ...q };
+    if (m === 'wachs' && !S.wachs.wicks?.length) S.wachs.wicks = [{ lat: S.wachs.lat, lon: S.wachs.lon }];
     if (isCubes(m)) S[m].active = 0;
     save();
     document.querySelector(`#tabs button[data-mode="${m}"]`).click();
@@ -613,6 +643,7 @@ function save() { localStorage.setItem(STORE, JSON.stringify({ ...S, source: $('
     schoko: { ...D.schoko, active: 0, ...(saved.schoko || {}) },
     linien: { ...D.linien, peakList: [], sortKey: 'ele', ...(saved.linien || {}) },
   };
+  if (!S.wachs.wicks?.length) S.wachs.wicks = [{ lat: S.wachs.lat, lon: S.wachs.lon }];  // one wick in the middle
   if (!saved.kerze) S.kerze.candles = [{ d: 40, depth: 15, lat: 46.5791, lon: 7.9662 }];
   if (saved.source) $('#source').value = saved.source;
   $('#source').onchange = save;

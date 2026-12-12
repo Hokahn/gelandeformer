@@ -359,5 +359,8 @@
  "Klick auf die Karte setzt die Mitte. Dochte (blau) frei verschieben, je einen unter jeden Gipfel. Rosa Punkt am Rand ziehen = Grösse/Massstab.": "Click the map to set the centre. Move the wicks (blue) freely, one under each summit. Drag the pink dot at the edge to change the size or scale.",
  "Dochte": "Wicks",
  "Den Docht oben straff über die Formöffnung spannen: an einem Holzstäbchen oder Bleistift festklemmen, das quer über der Form liegt. Jeder Docht muss senkrecht stehen.": "Pull the wick tight over the opening of the mold. Clamp it to a wooden stick or pencil that lies across the mold. Every wick must stand straight.",
- "Rinne, die das Wachs auffängt": "Ring that catches the wax"
+ "Rinne, die das Wachs auffängt": "Ring that catches the wax",
+ "Formart": "Mold type",
+ "hohl mit Kreuz": "hollow with cross",
+ "voll (massiv)": "full (solid)"
 }

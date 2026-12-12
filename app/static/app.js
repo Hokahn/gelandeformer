@@ -114,8 +114,9 @@ const F = {
       { key: 'core', label: 'Gipssparmodus (Einsatz drucken)', type: 'check' },
       { key: 'core_wall', label: 'Gipswand um den Einsatz', type: 'num', step: 0.5, min: 1, unit: 'mm', show: p => p.core },
       { key: 'core_sink', label: 'Gipsdecke unter dem Einsatz', type: 'num', step: 0.5, min: 1, unit: 'mm', show: p => p.core },
-      { key: 'shell', label: 'Hohle Form: Wandstärke (0 = massiv)', type: 'num', step: 0.5, min: 0, unit: 'mm' },
-      { key: 'shell_poly', label: 'Hohle Form: Low Poly aussen', type: 'num', step: 0.5, min: 0.5, unit: 'mm', show: p => p.shell > 0 },
+      { key: 'body', label: 'Formart', type: 'select', options: { cross: 'hohl mit Kreuz', full: 'voll (massiv)' } },
+      { key: 'shell', label: 'Hohle Form: Wandstärke (0 = massiv)', type: 'num', step: 0.5, min: 0, unit: 'mm', show: p => p.body !== 'full' },
+      { key: 'shell_poly', label: 'Hohle Form: Low Poly aussen', type: 'num', step: 0.5, min: 0.5, unit: 'mm', show: p => p.body !== 'full' && p.shell > 0 },
       { key: 'pad_rim', label: 'Flacher Rand um die Kerze', type: 'num', step: 0.5, min: 0, unit: 'mm' },
       { key: 'blend', label: 'Breite des Übergangs', type: 'num', step: 0.5, min: 0.5, unit: 'mm' },
       LOWPOLY,
@@ -229,13 +230,13 @@ F.wachs = [
     { key: 'lip', label: 'Flacher Rand aussen', type: 'num', step: 0.5, min: 0, unit: 'mm', show: p => p.ring },
   ]],
   ['Docht', [{ key: 'wick_d', label: 'Dochtloch Ø', type: 'num', step: 0.1, min: 0.5, unit: 'mm' }]],
-  ['Form-Details', F.kerze[2][1].filter(f => ['fillet', 'draft', 'wall', 'floor', 'shell', 'shell_poly', 'lowpoly', 'grid'].includes(f.key))],
+  ['Form-Details', F.kerze[2][1].filter(f => ['fillet', 'draft', 'wall', 'floor', 'body', 'shell', 'shell_poly', 'lowpoly', 'grid'].includes(f.key))],
 ];
 
 // the few fields most runs need; everything else sits in the Expert section
 const STD = {
-  kerze: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'exag', 'base', 'lowpoly'],
-  wachs: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'exag', 'base', 'lowpoly'],
+  kerze: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'exag', 'base', 'body', 'lowpoly'],
+  wachs: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'exag', 'base', 'body', 'lowpoly'],
   eis: ['cols', 'rows', 'cube_d', 'cube_h', 'lid', 'lowpoly'],
   schoko: ['shape', 'n', 'cols', 'rows', 'cube_d', 'cube_h', 'lowpoly'],
   linien: ['shape', 'n', 'size_w', 'size_h', 'scale_den', 'interval', 'labels'],

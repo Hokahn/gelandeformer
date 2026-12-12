@@ -3,7 +3,7 @@
 get_dem() returns a north-up grid in a local azimuthal-equidistant projection centred on (lon, lat):
 Z[i, j] is the elevation at x = -half_w + j*res, y = half_h - i*res (metres).
 """
-import os, sys, math, io, concurrent.futures as cf
+import os, sys, math, io, time, concurrent.futures as cf
 import numpy as np, requests
 from i18n import tr
 import rasterio
@@ -12,6 +12,7 @@ from rasterio.warp import reproject, Resampling, transform_bounds
 from rasterio.transform import from_origin
 from rasterio.windows import from_bounds
 from scipy import ndimage
+from scipy.interpolate import LinearNDInterpolator
 from PIL import Image
 from pyproj import Transformer
 
@@ -116,8 +117,16 @@ def _copernicus(bbox_ll, dst, dst_t, dst_crs, res, log):
     for la, lo in tiles:
         name = f"Copernicus_DSM_COG_10_{'N' if la >= 0 else 'S'}{abs(la):02d}_00_{'E' if lo >= 0 else 'W'}{abs(lo):03d}_00_DEM"
         url = f'/vsicurl/https://copernicus-dem-30m.s3.amazonaws.com/{name}/{name}.tif'
+        for attempt in range(3):  # a network blip looks like a missing tile, so try again before giving up
+            try:
+                ds = rasterio.open(url)
+                break
+            except rasterio.errors.RasterioIOError:
+                time.sleep(1)
+        else:
+            continue  # ocean tile: does not exist
         try:
-            with rasterio.open(url) as ds:
+            with ds:
                 bw, bs, be, bn = max(w, ds.bounds.left), max(s, ds.bounds.bottom), min(e, ds.bounds.right), min(n, ds.bounds.top)
                 if bw >= be or bs >= bn:
                     continue
@@ -126,7 +135,7 @@ def _copernicus(bbox_ll, dst, dst_t, dst_crs, res, log):
                 a = ds.read(1, window=win, boundless=False).astype(np.float32)
                 _reproject_into(dst, dst_t, dst_crs, a, ds.window_transform(win), ds.crs, 30.0, res)
         except rasterio.errors.RasterioIOError:
-            continue  # ocean tile: does not exist
+            continue
 
 
 # ---------------------------------------------------------------- AWS terrarium tiles
@@ -171,6 +180,20 @@ def in_switzerland(lon, lat):
     return CH_BBOX[0] <= lon <= CH_BBOX[2] and CH_BBOX[1] <= lat <= CH_BBOX[3]
 
 
+def _close_seams(Z):
+    """A thin strip of missing pixels (a tile seam) is interpolated, not filled from another source: a second DEM
+    sits tens of metres off and leaves a trench. Large gaps (border, sea) stay for the next source."""
+    gap = np.isnan(Z)
+    if not gap.any() or gap.mean() > 0.01:
+        return Z
+    ring = ndimage.binary_dilation(gap, iterations=3) & ~gap
+    pts = np.argwhere(ring)
+    Z = Z.copy()
+    fill = LinearNDInterpolator(pts, Z[ring])(np.argwhere(gap))
+    Z[gap] = fill  # outside the hull of the ring it stays missing
+    return Z
+
+
 def get_dem(lon, lat, half_w, half_h, res, source='auto', log=print):
     nx = int(math.ceil(2 * half_w / res)) + 1; ny = int(math.ceil(2 * half_h / res)) + 1
     crs = local_crs(lon, lat)
@@ -187,6 +210,7 @@ def get_dem(lon, lat, half_w, half_h, res, source='auto', log=print):
         part = np.full_like(Z, np.nan)
         fn(bbox, part, t, crs, res, log)
         Z[missing] = part[missing]
+        Z = _close_seams(Z)
     if np.isnan(Z).all():
         raise ValueError(tr('Für diesen Ausschnitt wurden keine Höhendaten gefunden.'))
     if np.isnan(Z).any():  # fill gaps (sea, borders) with the nearest value

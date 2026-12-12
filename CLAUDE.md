@@ -1,6 +1,6 @@
 # Notes for further development: Geländeformer
 
-Local web app (Flask) that turns real terrain into molds and laser files. Windows .exe in Releases (v2.0.0 at the time of writing).
+Local web app (Flask) that turns real terrain into molds and laser files. Windows .exe in Releases (v2.0.1 at the time of writing).
 
 ## Layout
 
@@ -26,6 +26,8 @@ A new parameter needs: the `DEFAULTS` of its module, a field in `F`, entries in 
 
 ## Pitfalls that already caused bugs
 
+- Copernicus tiles leave a thin strip of missing pixels at the seams (1° lines, for example 8°E at the Eiger). `dem._close_seams` interpolates it. Filling it from Terrain Tiles leaves a trench of tens of metres.
+
 - The cast is turned over about x inside the mold, so its outline is mirrored in y. The outer wall must use `cs.mirror((0, 1))`.
 - `Terrain.edge_dist` is signed (negative outside). The drafted walls reach beyond the outline, and the rim fillet needs this.
 - The cast solid starts at z = -1 to open the mold. Cut at z = 0 before you measure volume.
@@ -33,7 +35,7 @@ A new parameter needs: the `DEFAULTS` of its module, a field in `F`, entries in 
 
 ## Open
 
-- Hollow mold (`_hollow` in `candle.py`, default `shell` 3 mm): not printed yet. The open underside needs tree supports under the flanks and the rim. Check that TPU holds without sagging.
+- Hollow mold (`_hollow` in `candle.py`, default `shell` 3 mm, at least that thick everywhere): not printed yet. A cross of two ribs stands it up. The open underside needs tree supports under the flanks and the rim. Check that TPU holds without sagging.
 - Wax candle: not printed, cast or burned yet. Open: how well steep and flat mountains burn, and how long TPU takes warm wax.
 - Not yet printed or cast: plaster saver with holder, sliding lid, repaired molds with an odd number of corners.
 - The candle pad height comes from the pad area, not its rim. Steep slopes can still show a step.

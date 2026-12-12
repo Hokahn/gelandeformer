@@ -19,6 +19,12 @@ DEFAULTS = dict(
     pad_rim=5.0, blend=8.0, min_bottom=8.0,
     core=False, core_wall=5.0, core_sink=3.0,  # plaster saver: printed insert that stays in the cast
 )
+# wax candle: same one-piece mold, wick hole under the summit, catch ring around the mountain
+WAX_DEFAULTS = dict(
+    DEFAULTS, kind='wachs', lon=8.00527, lat=46.57758, size_w=90.0, scale_den=50000.0, base=12.0, floor=3.0,  # Eiger summit in the middle
+    groove_w=10.0, groove_y=5.0, lip=3.0, wick_d=2.0, blend=18.0,  # ring: width x, wax under it y, flat rim outside it; wick hole; wide foot
+)
+WAX_DENSITY = 0.9  # g/cm³, paraffin and soy wax
 
 
 def _setup(p, grid, log):
@@ -39,6 +45,17 @@ def _surface(p, T, inside):
     else:
         sv = T.s * p['exag']
     return p['base'] + (el - lo) * sv, lo, hi, sv
+
+
+def _groove(p, d, H):
+    """Catch ring for melted wax: flat rim, a rounded groove (width x) whose floor lies y above the candle base,
+    then the terrain rises from the rim height. d = distance to the outline in mm (negative outside)."""
+    rim, x, lip = p['base'], p['groove_w'], p['lip']
+    y = min(p['groove_y'], rim)
+    t = np.clip((d - lip) / x, 0, 1)
+    trough = rim - (rim - y) * (0.5 - 0.5 * np.cos(2 * np.pi * t))  # rim at both edges, y in the middle
+    s = np.clip((d - lip - x) / max(p['blend'], 0.1), 0, 1); s = s * s * (3 - 2 * s)
+    return np.where(d <= lip + x, trough, rim + (H - rim) * s)
 
 
 def auto_place(p, log=print):
@@ -137,6 +154,12 @@ def generate(p, out_dir, log=print):
     log(tr('Höhendaten laden ...'))
     poly, T, inside = _setup(p, p['grid'], log)
     H, lo, hi, sv = _surface(p, T, inside)
+    wax = p.get('kind') == 'wachs'
+    if wax:
+        d = T.edge_dist(inside)
+        if p['lip'] + p['groove_w'] + 1 >= d.max():
+            raise ValueError(tr('Die Rinne ist zu breit für diese Form.'))
+        H = _groove(p, d, H)
 
     # candle pads: flatten, blend, keep enough concrete under each hole
     # where the terrain is lower than hole depth + concrete below it, raise the whole surface instead of building a collar
@@ -171,6 +194,12 @@ def generate(p, out_dir, log=print):
     H = H - drop
     Hmax = float(H[inside].max())
     log(tr('Gelände: {lo}–{hi} m, Überhöhung {ex}x, Höhe {h} mm', lo=f'{lo:.0f}', hi=f'{hi:.0f}', ex=f'{sv / T.s:.2f}', h=f'{Hmax:.1f}'))
+    if wax:
+        j = np.unravel_index(np.argmax(np.where(inside, H, -np.inf)), H.shape)
+        offset = float(np.hypot(T.X[j], T.Y[j]))
+        if offset > 0.15 * d.max():
+            log(tr('Der Gipfel liegt {o} mm neben der Mitte. Karte auf den Gipfel zentrieren, sonst brennt die Kerze schief ab.', o=f'{offset:.0f}'))
+        H0 = float(H[np.unravel_index(np.argmin(np.hypot(T.X, T.Y)), H.shape)])  # height at the wick
 
     log(tr('Volumenmodell rechnen ...'))
     cs = cross_section(poly, rho)
@@ -186,6 +215,8 @@ def generate(p, out_dir, log=print):
     # the cast is turned over about x, which mirrors its outline in y: the wall must be mirrored too (odd n-gons, rotation)
     outer = drafted_prism(cs.mirror((0, 1)), 0, L, p['wall'], p['wall'] + (L + 1) * tan)
     mold = outer - inv
+    if wax:  # wick hole through the floor, under the middle of the mountain (the middle maps to itself when turned over)
+        mold = mold - m3.Manifold.cylinder(L - H0 + 1.5, p['wick_d'] / 2, circular_segments=32).translate((0, 0, -1))
     core = None
     if p['core']:
         core, holder = _core(p, T, inside, H, cs, holes, Hmax, L, tan)
@@ -210,6 +241,10 @@ def generate(p, out_dir, log=print):
                 Formhoehe_mm=round(L, 1), Gelaende_m=f'{lo:.0f}–{hi:.0f}', Volumen_cm3=round(vol),
                 Gewicht_Beton_kg=round(vol * CONCRETE_DENSITY / 1000, 2), Kerzen=len(holes),
                 Material=material('Beton', vol, CONCRETE_DENSITY))
+    if wax:
+        for k in ('Gewicht_Beton_kg', 'Kerzen'):
+            del info[k]
+        info.update(Material=material('Wachs', vol, WAX_DENSITY), Docht_mm=int(np.ceil((L + 30) / 10) * 10), Gipfelversatz_mm=round(offset))
     if core is not None:  # shown next to the amount with the insert
         info['Material'].update(Ohne_cm3=round(full), Ohne_g=round(full * CONCRETE_DENSITY))
     if lift > 0:
@@ -217,11 +252,15 @@ def generate(p, out_dir, log=print):
     if core is not None:
         # buoyancy in wet plaster (about 1.8 g/cm³) minus the weight of the hollow print
         info.update(Gespart_cm3=round(full - vol), Beschweren_g=int(round(core.volume() / 1000 * 1.6, -1)) + 50)
-    _preview(T, H, inside, poly, holes, info, out_dir, fn_prev)
+    _preview(T, H, inside, poly, holes, info, out_dir, fn_prev, wick=wax)
     files[tr('Vorschau')] = fn_prev
-    files[tr('Anleitung (PDF)')] = _guide(p, info, holes, out_dir, fn_mold, fn_prev)
-    files[tr('Einstellungen (zum Wiederladen)')] = save_settings(out_dir, 'kerze', p, info)
+    files[tr('Anleitung (PDF)')] = _guide_wax(p, info, out_dir, fn_mold, fn_prev) if wax else _guide(p, info, holes, out_dir, fn_mold, fn_prev)
+    files[tr('Einstellungen (zum Wiederladen)')] = save_settings(out_dir, 'wachs' if wax else 'kerze', p, info)
     return dict(files=files, info=info, preview=fn_prev)
+
+
+def generate_wax(p, out_dir, log=print):
+    return generate({**WAX_DEFAULTS, **p, 'kind': 'wachs', 'candles': []}, out_dir, log)
 
 
 CONCRETE_DENSITY = 2.3  # g/cm³, mixed concrete or cement mortar
@@ -281,7 +320,48 @@ def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
     return fn
 
 
-def _preview(T, H, inside, poly, holes, info, out_dir, fn_prev):
+def _guide_wax(p, info, out_dir, fn_mold, fn_prev):
+    import guide
+    size = f"{p['size_w']:g} × {p['size_h']:g} mm" if p['shape'] == 'rect' else f"Ø {p['size_w']:g} mm"
+    fn = tr('Anleitung.pdf')
+    guide.write(
+        f'{out_dir}/{fn}', f"{tr('Wachskerze')} – {tr('Anleitung')}",
+        tr('Einteilige Giessform für eine Kerze aus Wachs. Das Gelände liegt kopfüber am Formboden, der Docht läuft durch ein Loch unter dem Gipfel. Eine Rinne rund um den Berg fängt flüssiges Wachs auf.'),
+        f'{out_dir}/{fn_prev}',
+        facts=[(tr('Grösse'), size), (tr('Massstab'), info['Massstab']), (tr('Überhöhung'), f"{num(info['Ueberhoehung'], 2)}×"),
+               (tr('Gelände'), f"{info['Gelaende_m']} m"), (tr('Höhe Kerze'), f"{num(info['Hoehe_mm'])} mm"),
+               (tr('Formhöhe'), f"{num(info['Formhoehe_mm'])} mm"),
+               (tr('Rinne'), tr('Breite {x} mm, Wachs darunter {y} mm dick', x=num(p['groove_w']), y=num(min(p['groove_y'], p['base'])))),
+               (tr('Docht'), tr('Loch Ø {d} mm, Länge mindestens {l} mm', d=num(p['wick_d']), l=info['Docht_mm']))],
+        parts=[(fn_mold, tr('drucken: TPU (95A), Öffnung nach oben, ohne Stützen. Die biegsame Form lässt sich leichter von der Kerze lösen.'))],
+        material=info['Material'],
+        steps=[tr('Die Form ({f}) drucken: TPU (95A), mit der Öffnung nach oben, ohne Stützen. 3–4 Wände und 15–20 % Füllung reichen. '
+                  'Eine Schichthöhe von 0,12–0,16 mm zeigt das Gelände feiner. Das Dochtloch bei Bedarf mit einem {d}-mm-Bohrer säubern.',
+                  f=fn_mold, d=num(p['wick_d'])),
+               tr('Den Docht von innen nach unten durch das Loch unter dem Gipfel fädeln. Unten sollte etwa ein Zentimeter herausragen. '
+                  'Das Loch von aussen mit Knetmasse, Heissleim oder Dichtmasse verschliessen, sonst läuft Wachs aus.'),
+               tr('Den Docht oben straff über die Formöffnung spannen: an einem Holzstäbchen oder Bleistift festklemmen, das quer über der Form liegt. '
+                  'Der Docht muss in der Mitte senkrecht stehen.'),
+               tr('Die Form innen hauchdünn mit Silikonspray als Trennmittel einsprühen. Überschuss abwischen, sonst gibt es Flecken im Wachs.'),
+               tr('Das Wachs ({g} mit Reserve) im Wasserbad schmelzen und Farbe oder Duft nach Packungsangabe zugeben. Nur so heiss giessen, wie die Packung es verlangt. '
+                  'Sojawachs braucht meist etwa 55–60 °C, Paraffin etwa 65–70 °C. Zu heisses Wachs verformt die Form.',
+                  g=weight(info['Material']['Reserve_g'])),
+               tr('Das Wachs langsam in die Form giessen, am besten in einem dünnen Strahl an der Wand entlang. Etwa ein Zehntel des Wachses warm zurückbehalten. '
+                  'Luftblasen mit einem Zahnstocher oder durch leichtes Klopfen an die Form lösen.'),
+               tr('Das Wachs auf einer ebenen Unterlage mehrere Stunden abkühlen lassen, nicht im Kühlschrank. Beim Erkalten sinkt das Wachs um den Docht ein. '
+                  'Nach ein bis zwei Stunden das zurückbehaltene Wachs nachgiessen und glatt streichen.'),
+               tr('Entformen: Das Holzstäbchen entfernen, die Dichtmasse vom Loch abziehen und die Wände der Form leicht nach aussen biegen. Dann die Kerze herausdrücken.'),
+               tr('Den Docht unten bündig abschneiden und am Gipfel auf etwa 6 mm kürzen. Die Kerze steht auf ihrer flachen Unterseite.')],
+        tips=[tr('Die Rinne rund um den Berg fängt Wachs auf, das beim Brennen die Hänge hinunterläuft. Die Kerze gehört trotzdem auf eine hitzefeste Unterlage.'),
+              tr('Flache, breite Berge brennen oft nur in einem Tunnel um den Docht herunter. Steile Gipfel in der Mitte brennen gleichmässiger. '
+                 'Liegt der Gipfel nicht in der Mitte, brennt die Kerze schief ab.'),
+              tr('Wachs ist brennbar. Wasserbad statt direkter Flamme verwenden und nie Wasser auf heisses Wachs geben.'),
+              tr('Brennende Kerzen nie unbeaufsichtigt lassen.'),
+              tr('Die Form besteht aus TPU und hält warmes Wachs nur kurz aus. Nicht heisser giessen als nötig und den ersten Guss mit wenig Wachs probieren.')])
+    return fn
+
+
+def _preview(T, H, inside, poly, holes, info, out_dir, fn_prev, wick=False):
     Hc = H.copy()
     for px, py, h_pad, d, depth, rp in holes:
         Hc[rp <= d / 2] = h_pad - depth
@@ -295,6 +375,8 @@ def _preview(T, H, inside, poly, holes, info, out_dir, fn_prev):
     a = np.linspace(0, 2 * np.pi, 100)
     for px, py, h_pad, d, depth, rp in holes:
         ax.plot(px + d / 2 * np.cos(a), py + d / 2 * np.sin(a), color='#0bd', lw=2)
+    if wick:
+        ax.plot(0, 0, 'o', color='#0bd', ms=7)
     ax.set_title(tr('Draufsicht Giessling (Norden oben, mm)')); ax.set_aspect('equal')
     ax2 = fig.add_subplot(1, 2, 2, projection='3d')
     st = max(1, int(Hn.shape[0] / 220))
@@ -305,12 +387,18 @@ def _preview(T, H, inside, poly, holes, info, out_dir, fn_prev):
     r = max(abs(e) for e in ext)
     ax2.set_xlim(-r, r); ax2.set_ylim(-r, r); ax2.set_zlim(0, r); ax2.set_box_aspect((1, 1, .5)); ax2.view_init(35, -60); ax2.set_axis_off()
     mat = info['Material']
-    ax2.set_title(tr('Massstab {s}   Überhöhung {e}×   Höhe {h} mm   Beton {v} cm³ ≈ {kg} kg', s=info['Massstab'],
-                     e=info['Ueberhoehung'], h=info['Hoehe_mm'], v=mat['cm3'], kg=round(mat['g'] / 1000, 2)), fontsize=10)
+    ax2.set_title(tr('Massstab {s}   Überhöhung {e}×   Höhe {h} mm   Wachs {v} cm³ ≈ {g} g', s=info['Massstab'], e=info['Ueberhoehung'],
+                     h=info['Hoehe_mm'], v=mat['cm3'], g=mat['g']) if wick else
+                 tr('Massstab {s}   Überhöhung {e}×   Höhe {h} mm   Beton {v} cm³ ≈ {kg} kg', s=info['Massstab'],
+                    e=info['Ueberhoehung'], h=info['Hoehe_mm'], v=mat['cm3'], kg=round(mat['g'] / 1000, 2)), fontsize=10)
     plt.tight_layout(); plt.savefig(f'{out_dir}/{fn_prev}'); plt.close(fig)
 
 
 if __name__ == '__main__':
+    # wax candle: the ring profile, no network needed
+    wp = dict(WAX_DEFAULTS, base=12.0, groove_y=5.0, groove_w=10.0, lip=3.0, blend=8.0)
+    dd = np.array([-2.0, 1.0, 8.0, 13.0, 30.0]); prof = _groove(wp, dd, np.full(5, 32.0))
+    assert np.allclose(prof, [12, 12, 5, 12, 32]), prof   # rim, rim, ring floor, rim level at the foot, full mountain
     # self-check: reproduce the Eiger/Mönch/Jungfrau holder (coarse) with one auto-placed candle
     p = dict(lon=7.9963, lat=46.5655, grid=0.8, candles=[dict(d=40, depth=15)])
     _, T, inside = _setup({**DEFAULTS, **p}, 1.0, print)
@@ -335,3 +423,6 @@ if __name__ == '__main__':
     # a hole deeper than the terrain is high raises everything by the same amount
     deep = generate(dict(p, candles=[dict(p['candles'][0], depth=40)]), '../ausgabe/_test_kerze')
     assert deep['info']['Angehoben_mm'] > 0 and deep['info']['Hoehe_mm'] > r['info']['Hoehe_mm']
+    wx = generate_wax(dict(grid=0.8), '../ausgabe/_test_wachs')
+    print(wx['info'])
+    assert wx['info']['Material']['Art'] == 'Wachs' and wx['info']['Docht_mm'] > 40 and wx['info']['Gipfelversatz_mm'] < 15

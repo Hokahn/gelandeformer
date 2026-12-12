@@ -84,7 +84,7 @@ def write(path, title, intro, preview, facts, material=None, steps=(), tips=(), 
             d.table(parts)
         if material:
             d.need(LINE * 9)  # keep the material block on one page
-            d.heading(tr('Benötigtes Silikon') if material['Art'] == 'Silikon' else tr('Benötigter Beton / Zement'))
+            d.heading({'Silikon': tr('Benötigtes Silikon'), 'Wachs': tr('Benötigtes Wachs')}.get(material['Art'], tr('Benötigter Beton / Zement')))
             w = weight
             rows = [(tr('Volumen'), f"{material['cm3']} cm³ ≈ {w(material['g'])}"),
                     (tr('Mit 10 % Reserve'), f"{material['Reserve_cm3']} cm³ ≈ {w(material['Reserve_g'])}")]

@@ -23,7 +23,7 @@ def wait(check, seconds):
 try:
     wait(lambda: requests.get(URL + '/api/defaults', timeout=5).ok, 120)
     assert requests.get(URL + '/', timeout=5).ok
-    for mode in ('kerze', 'eis', 'schoko', 'linien'):
+    for mode in ('kerze', 'wachs', 'eis', 'schoko', 'linien'):
         d = requests.get(URL + '/api/defaults', timeout=5).json()[mode]
         if mode == 'linien':  # an area inside one Copernicus tile, so no second source is needed
             d.update(lon=7.5, lat=46.5)

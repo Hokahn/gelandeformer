@@ -10,6 +10,8 @@ Geländeformer turns real terrain from anywhere on Earth into 3D-printable molds
 | Chocolate mold: hexagon pralines with the Matterhorn, Mount Fuji, Mount Everest, Kilimanjaro, K2 and Denali | Candle holder: one-piece concrete mold, the Matterhorn with a tealight beside the summit |
 | ![Contour lines of Mount Fuji](docs/contour_lines.jpg) | ![Picking a mountain on the map](docs/app.jpg) |
 | Contour lines: Mount Fuji as a laser-ready SVG, layers by colour | The map: pick any mountain and drag the pink dot to set the scale |
+| ![Wax candle preview, 3D view](docs/wax_candle.jpg) | ![Wax candle preview, top view with the catch ring](docs/wax_candle_top.jpg) |
+| Wax candle: the mountain stands in the middle of a catch ring (computer preview, not cast yet) | Top view: flat rim, round ring for melted wax, wick position in blue |
 
 ## What you can make
 

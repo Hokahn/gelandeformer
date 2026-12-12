@@ -482,7 +482,7 @@ if __name__ == '__main__':
     # hollow mold: saves material, keeps the candle posts, and low poly makes the terrain coarser
     solid = generate(dict(p, shell=0), '../ausgabe/_test_kerze')
     assert r['info']['Form_cm3'] < 0.8 * solid['info']['Form_cm3']
-    lp = generate(dict(p, lowpoly=4), '../ausgabe/_test_kerze')
+    lp = generate(dict(p, lowpoly='4'), '../ausgabe/_test_kerze')
     assert lp['info']['Hoehe_mm'] > 40
     wx = generate_wax(dict(grid=0.8), '../ausgabe/_test_wachs')
     assert generate_wax(dict(grid=0.8, ring=False), '../ausgabe/_test_wachs')['info']['Dochte'] == 1  # no ring: terrain only

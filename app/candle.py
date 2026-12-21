@@ -19,7 +19,7 @@ DEFAULTS = dict(
     candles=[], fillet=2.0, draft=1.5, wall=3.0, floor=2.0, grid=0.2, source='auto',
     pad_rim=5.0, blend=8.0, min_bottom=8.0,
     core=False, core_wall=5.0, core_sink=3.0,  # plaster saver: printed insert that stays in the cast
-    body='cross', shell=3.0, shell_poly=3.0, lowpoly=0.0,  # body: 'cross' (hollow with ribs) or 'full' (solid block); hollow mold: wall thickness (0 = solid block), low poly of its outside; low poly of the terrain (mm, 0 = original)
+    body='silikon', sil=6.0, shell=3.0, shell_poly=3.0, lowpoly=0.0,  # body: 'silikon' (printed master and cup, silicone mold between them), 'cross' (hollow print with ribs) or 'full' (solid block); sil: silicone wall, rim and rib thickness; hollow print: wall thickness (0 = solid block), low poly of its outside; low poly of the terrain (mm, 0 = original)
 )
 # wax candle: same one-piece mold, wick hole under the summit, catch ring around the mountain
 WAX_DEFAULTS = dict(
@@ -131,6 +131,27 @@ def _hollow(p, T, H, outer, inv, mold, L):
     return (mold ^ shell) + ((cross ^ outer) - inv)
 
 
+def _silicone(p, cs, inv, mold, outer, L, tan):
+    """Master (the cast, hung on a flange) and cup (negative of the hollow mold). The flange drops into a pocket
+    in the cup rim: it centres the master all round and stops it at the fill level. A tab and notch stop turning."""
+    w, qw, qf, fl, pk, g = float(p['wall']), 5.0, 3.0, 4.0, 5.0, 0.3  # cup wall, cup floor, flange, pocket depth, play
+    csm = cs.mirror((0, 1))
+    rnd = lambda r: csm.offset(r, m3.JoinType.Round, circular_segments=SEG)
+    pocket_o = w + (L + 1) * tan + 2.0  # outline of the mold at the fill level plus a 2 mm shelf
+    bx = rnd(pocket_o).bounds()[2]
+    cav = (mold + (inv ^ outer)) ^ m3.Manifold.cube((4000, 4000, L + 1)).translate((-2000, -2000, -1))
+    cup = drafted_prism(csm, -qf, L + pk, w + qw, w + qw + (L + pk + qf) * tan) - cav
+    cup = cup - m3.Manifold.extrude(rnd(pocket_o), pk + 1).translate((0, 0, L))
+    cup = cup - m3.Manifold.cube((4.5 + g, 6 + 2 * g, pk + 1)).translate((bx - 3, -3 - g, L))
+    flange = m3.Manifold.extrude(rnd(pocket_o - g), fl + 0.01).translate((0, 0, L - 0.01))
+    flange = flange + m3.Manifold.cube((4.5, 6, fl + 0.01)).translate((bx - 3, -3, L - 0.01))
+    mid = np.asarray(rnd(w / 2 + 1.5).to_polygons()[0])
+    for pt in (mid[np.argmax(mid[:, 1])], mid[np.argmin(mid[:, 1])]):  # pour and vent holes over the silicone rim
+        flange = flange - m3.Manifold.cylinder(fl + 2, 2.5, circular_segments=24).translate((pt[0], pt[1], L - 1))
+    master = (inv.trim_by_plane((0, 0, -1), -L) + flange).rotate((180, 0, 0))  # printed flange down
+    return master, cup
+
+
 def _core(p, T, inside, H, cs, holes, Hmax, L, tan):
     """Plaster saver: a rough printed insert that stays in the cast, at least `core_wall` inside every surface, and a
     removable holder that keeps it `core_sink` below the fill level.  Returns (insert, holder) in cast coordinates
@@ -191,6 +212,8 @@ def _core(p, T, inside, H, cs, holes, Hmax, L, tan):
 
 def generate(p, out_dir, log=print):
     p = {**DEFAULTS, **p}
+    if p['body'] == 'silikon':  # one thickness for shell, rim and ribs
+        p['wall'] = p['shell'] = float(p['sil'])
     os.makedirs(out_dir, exist_ok=True)
     rho = p['fillet']; tan = np.tan(np.radians(p['draft']))
     log(tr('Höhendaten laden ...'))
@@ -276,7 +299,12 @@ def generate(p, out_dir, log=print):
     files = {}
     log(tr('STL schreiben ...'))
     fn_mold, fn_cast, fn_prev = tr('Form.stl'), tr('Vorschau_Giessling.stl'), tr('Vorschau.png')
-    save_stl(mold, f'{out_dir}/{fn_mold}'); files[tr('Form (drucken)')] = fn_mold
+    sil = p['body'] == 'silikon'
+    save_stl(mold, f'{out_dir}/{fn_mold}'); files[tr('Silikonform (Vorschau)') if sil else tr('Form (drucken)')] = fn_mold
+    if sil:
+        master, cup = _silicone(p, cs, inv, mold, outer, L, tan)
+        save_stl(on_bed(master), f"{out_dir}/{tr('Master.stl')}"); files[tr('Master (drucken)')] = tr('Master.stl')
+        save_stl(on_bed(cup), f"{out_dir}/{tr('Becher.stl')}"); files[tr('Becher (drucken)')] = tr('Becher.stl')
     save_stl(on_bed(concrete), f'{out_dir}/{fn_cast}'); files[tr('Giessling (Vorschau)')] = fn_cast
 
     cast = concrete.trim_by_plane((0, 0, 1), 0)  # below z=0 is above the fill level, it only opens the mold
@@ -297,6 +325,8 @@ def generate(p, out_dir, log=print):
         info.update(Material=material('Wachs', vol, WAX_DENSITY), Docht_mm=int(np.ceil((L + 30) / 10) * 10), Dochte=len(wicks))
         if len(wicks) == 1:
             info['Gipfelversatz_mm'] = round(offset)
+    if sil:
+        info['Silikon_cm3'] = round(mold.volume() / 1000)
     if core is not None:  # shown next to the amount with the insert
         info['Material'].update(Ohne_cm3=round(full), Ohne_g=round(full * CONCRETE_DENSITY))
     if lift > 0:
@@ -325,6 +355,17 @@ def material(kind, cm3, density):
                 Reserve_g=round(cm3 * density * RESERVE), Dichte=density)
 
 
+def _silicone_guide(p, info):
+    """Parts and steps that replace the printed mold when the mold is cast in silicone."""
+    parts = [(tr('Master.stl'), tr('drucken: PLA oder PETG, flache Seite unten, 4 Wände, 10 % Füllung. Oberfläche glätten und mit Lack versiegeln, sonst zeichnen sich die Druckschichten im Silikon ab.')),
+             (tr('Becher.stl'), tr('drucken: PLA oder PETG, Öffnung nach oben, ohne Stützen, 3 Wände, 10 % Füllung.'))]
+    steps = [tr('Master und Becher drucken. Den Master schleifen und mit Klarlack oder Grundierung versiegeln, dann dünn Trennmittel auftragen. Auch den Becher innen mit Trennmittel einstreichen.'),
+             tr('Zweikomponenten-Silikon ({v} cm³, mit Reserve etwa {r} cm³) nach Packungsangabe anmischen und möglichst entgasen.', v=info['Silikon_cm3'], r=round(info['Silikon_cm3'] * 1.1)),
+             tr('Etwa drei Viertel des Silikons in den Becher giessen. Den Master mit dem Dorn an der Kerbe im Becherrand ausrichten und langsam eindrücken, bis der Flansch in der Tasche aufliegt. Das Silikon steigt durch die beiden Löcher im Flansch. Mit dem Rest bis zum Rand nachfüllen.'),
+             tr('Das Silikon nach Packungsangabe aushärten lassen. Dann den Master am Flansch senkrecht abziehen und die Silikonform aus dem Becher heben. Sie sieht aus wie die Form in der Vorschau und steht auf ihren Rippen.')]
+    return parts, steps
+
+
 def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
     ns = tr('mit Stützen (Baumstützen reichen)') if _is_hollow(p) else tr('ohne Stützen')  # the hollow mold needs them under the rim
     import guide
@@ -332,6 +373,7 @@ def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
     fn = tr('Anleitung.pdf')
     w = info['Material']['Reserve_g']
     saver = 'Beschweren_g' in info
+    sp = _silicone_guide(p, info) if p['body'] == 'silikon' else None
     guide.write(
         f'{out_dir}/{fn}', f"{tr('Kerzenhalter')} – {tr('Anleitung')}",
         tr('Einteilige Giessform für einen Kerzenhalter aus Beton oder Zement. Das Gelände liegt kopfüber am Formboden.'),
@@ -340,14 +382,14 @@ def _guide(p, info, holes, out_dir, fn_mold, fn_prev):
                (tr('Gelände'), f"{info['Gelaende_m']} m"), (tr('Höhe Giessling'), f"{num(info['Hoehe_mm'])} mm"),
                (tr('Formhöhe'), f"{num(info['Formhoehe_mm'])} mm")]
               + [(tr('Kerze {n}', n=i + 1), tr('Loch Ø {d} mm, {t} mm tief', d=num(h[3]), t=num(h[4]))) for i, h in enumerate(holes)],
-        parts=[(fn_mold, tr('drucken: PETG oder PLA, Öffnung nach oben, {s}. Oder TPU (95A): Die biegsame Form lässt sich leichter vom Beton lösen.', s=ns))]
+        parts=(sp[0] if sp else [(fn_mold, tr('drucken: PETG oder PLA, Öffnung nach oben, {s}. Oder TPU (95A): Die biegsame Form lässt sich leichter vom Beton lösen.', s=ns))])
               + ([(tr('Einsatz.stl'), tr('drucken: PETG (hitzefester) oder PLA, flache Seite unten, ohne Stützen, 2 Wände, 5 % Füllung. Er bleibt im Giessling.')),
                  (tr('Halter.stl'), tr('drucken: Stifte nach oben, ohne Stützen. Er wird nach dem Abbinden wieder abgezogen.'))] if saver else []),
         material=info['Material'],
-        steps=[tr('Die Form ({f}) drucken: PETG oder PLA, mit der Öffnung nach oben, {s}. 3–4 Wände und 15–20 % Füllung '
+        steps=[*(sp[1] if sp else [tr('Die Form ({f}) drucken: PETG oder PLA, mit der Öffnung nach oben, {s}. 3–4 Wände und 15–20 % Füllung '
                   'reichen; eine Schichthöhe von 0,12–0,16 mm zeigt das Gelände feiner.', f=fn_mold, s=ns),
                tr('Feine Fäden vom Druck (vor allem bei TPU) kurz mit einem Sturmfeuerzeug abflammen, sonst zeichnen sie sich im '
-                  'Giessling ab. Nur kurz darüberfahren, damit die Form nicht schmilzt.'),
+                  'Giessling ab. Nur kurz darüberfahren, damit die Form nicht schmilzt.')]),
                tr('Die Form innen dünn mit Trennmittel einreiben, zum Beispiel Formentrennmittel (bewährt: Glorex), Trennspray oder '
                   'Vaseline. Überschuss abwischen, sonst gibt es Flecken.'),
                tr('Beton oder Giesszement nach Packungsangabe anrühren, etwa {g} mit Reserve. Zuerst das Wasser, dann das '
@@ -378,6 +420,7 @@ def _guide_wax(p, info, out_dir, fn_mold, fn_prev):
     import guide
     size = f"{p['size_w']:g} × {p['size_h']:g} mm" if p['shape'] == 'rect' else f"Ø {p['size_w']:g} mm"
     fn = tr('Anleitung.pdf')
+    sp = _silicone_guide(p, info) if p['body'] == 'silikon' else None
     guide.write(
         f'{out_dir}/{fn}', f"{tr('Wachskerze')} – {tr('Anleitung')}",
         tr('Einteilige Giessform für eine Kerze aus Wachs. Das Gelände liegt kopfüber am Formboden, der Docht läuft durch ein Loch unter dem Gipfel. Eine Rinne rund um den Berg fängt flüssiges Wachs auf.'),
@@ -387,11 +430,11 @@ def _guide_wax(p, info, out_dir, fn_mold, fn_prev):
                (tr('Formhöhe'), f"{num(info['Formhoehe_mm'])} mm"),
                (tr('Rinne'), tr('Breite {x} mm, Wachs darunter {y} mm dick', x=num(p['groove_w']), y=num(min(p['groove_y'], p['base'])))),
                (tr('Docht'), tr('Loch Ø {d} mm, Länge mindestens {l} mm', d=num(p['wick_d']), l=info['Docht_mm']))],
-        parts=[(fn_mold, tr('drucken: TPU (95A), Öffnung nach oben, {s}. Die biegsame Form lässt sich leichter von der Kerze lösen.', s=ns))],
+        parts=sp[0] if sp else [(fn_mold, tr('drucken: TPU (95A), Öffnung nach oben, {s}. Die biegsame Form lässt sich leichter von der Kerze lösen.', s=ns))],
         material=info['Material'],
-        steps=[tr('Die Form ({f}) drucken: TPU (95A), mit der Öffnung nach oben, {s}. 3–4 Wände und 15–20 % Füllung reichen. '
+        steps=[*(sp[1] if sp else [tr('Die Form ({f}) drucken: TPU (95A), mit der Öffnung nach oben, {s}. 3–4 Wände und 15–20 % Füllung reichen. '
                   'Eine Schichthöhe von 0,12–0,16 mm zeigt das Gelände feiner. Das Dochtloch bei Bedarf mit einem {d}-mm-Bohrer säubern.',
-                  f=fn_mold, d=num(p['wick_d']), s=ns),
+                  f=fn_mold, d=num(p['wick_d']), s=ns)]),
                tr('Den Docht von innen nach unten durch das Loch unter dem Gipfel fädeln. Unten sollte etwa ein Zentimeter herausragen. '
                   'Das Loch von aussen mit Knetmasse, Heissleim oder Dichtmasse verschliessen, sonst läuft Wachs aus.'),
                tr('Den Docht oben straff über die Formöffnung spannen: an einem Holzstäbchen oder Bleistift festklemmen, das quer über der Form liegt. '
@@ -411,6 +454,7 @@ def _guide_wax(p, info, out_dir, fn_mold, fn_prev):
                  'Liegt der Gipfel nicht in der Mitte, brennt die Kerze schief ab.'),
               tr('Wachs ist brennbar. Wasserbad statt direkter Flamme verwenden und nie Wasser auf heisses Wachs geben.'),
               tr('Brennende Kerzen nie unbeaufsichtigt lassen.'),
+              tr('Die Form besteht aus Silikon und hält warmes Wachs gut aus.') if sp else
               tr('Die Form besteht aus TPU und hält warmes Wachs nur kurz aus. Nicht heisser giessen als nötig und den ersten Guss mit wenig Wachs probieren.')])
     return fn
 
@@ -468,6 +512,7 @@ if __name__ == '__main__':
     r = generate(p, '../ausgabe/_test_kerze')
     print(r['info'])
     assert r['info']['Hoehe_mm'] > 40
+    assert r['info']['Silikon_cm3'] > 100 and os.path.exists('../ausgabe/_test_kerze/Becher.stl') and os.path.exists('../ausgabe/_test_kerze/Master.stl')
     # an outline without mirror symmetry keeps its wall: the cavity (mirrored cast) lies inside the outer prism
     cs = cross_section(outline_mm('ngon', 90, None, 7, 0), 2.0)
     cast_top = drafted_prism(cs, 0, 10, 0, 0).rotate((180, 0, 0)).translate((0, 0, 10))
@@ -485,7 +530,7 @@ if __name__ == '__main__':
     assert deep['info']['Angehoben_mm'] > 0 and deep['info']['Hoehe_mm'] > r['info']['Hoehe_mm']
     # hollow mold: saves material, keeps the candle posts, and low poly makes the terrain coarser
     solid = generate(dict(p, body='full'), '../ausgabe/_test_kerze')
-    assert r['info']['Form_cm3'] < 0.8 * solid['info']['Form_cm3']
+    assert r['info']['Form_cm3'] < 0.8 * solid['info']['Form_cm3'] and 'Silikon_cm3' not in solid['info']
     lp = generate(dict(p, lowpoly='4'), '../ausgabe/_test_kerze')
     assert lp['info']['Hoehe_mm'] > 40
     wx = generate_wax(dict(grid=0.8), '../ausgabe/_test_wachs')

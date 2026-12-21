@@ -13,9 +13,13 @@ Geländeformer turns real terrain from anywhere on Earth into 3D-printable molds
 | ![Wax candle preview, 3D view](docs/wax_candle.jpg) | ![Wax candle preview, top view with the catch ring](docs/wax_candle_top.jpg) |
 | Wax candle: the mountain stands in the middle of a catch ring (computer preview, not cast yet) | Top view: flat rim, round ring for melted wax, wick position in blue |
 
+![Master, cup and silicone mold of a candle holder](docs/silicone_parts.jpg)
+
+The candle holder and the wax candle use a silicone mold by default. You print a master and a cup in PLA or PETG and pour silicone between them. The picture shows the master, the cup cut open and the finished silicone mold. This is a computer render, not a photo.
+
 ## What you can make
 
-The app has five modes: a concrete candle holder, a wax candle, a silicone ice cube tray, a silicone chocolate mold and contour lines for the laser cutter. For each run you get the STL files of every printed part and the amount of concrete, silicone or chocolate you need. A PDF guide leads you from printing to demolding. You can save your settings and load them again.
+The app has five modes: a candle holder in concrete, plaster or resin, a wax candle, a silicone ice cube tray, a silicone chocolate mold and contour lines for the laser cutter. For each run you get the STL files of every printed part and the amount of concrete, silicone or chocolate you need. A PDF guide leads you from printing to demolding. You can save your settings and load them again.
 
 Every cube or praline ends at the same height. A flatter mountain gets a higher base. If the terrain is too high, the mold keeps the summit and flattens the valleys.
 
@@ -29,6 +33,8 @@ The contour lines of Eiger, Mönch and Jungfrau, engraved on a laptop lid. The p
 
 ## First real cast: Eiger, Mönch and Jungfrau
 
+This first cast used a printed TPU mold. TPU was hard to demold, so the app now makes a silicone mold by default. The TPU mold is still available as the mold types hollow with cross or full.
+
 | | | |
 |---|---|---|
 | ![The printed TPU mold with the terrain upside down and the tealight post](docs/cast_1_mold.jpg) | ![The mold filled with Raysin 200](docs/cast_2_poured.jpg) | ![The finished candle holder with a burning tealight](docs/cast_3_candle.jpg) |
@@ -38,7 +44,7 @@ Materials and tools of this cast:
 
 - Casting compound: Raysin 200.
 - Mold release agent: Glorex Formentrennmittel, on the inside of the mold.
-- Mold material: TPU 95A. The TPU bends, so the cast comes out easily.
+- Mold material: TPU 95A (hard to demold, so the app now defaults to silicone).
 - A storm lighter burns off the fine TPU strings before casting.
 - A massage gun, held against the mold, vibrates the air bubbles out of the fresh casting.
 
@@ -77,7 +83,7 @@ You can make a one-piece concrete candle holder, a one-piece mold for a wax cand
 
 ### Which printer and material do I need?
 
-Any FDM printer works. Print the molds in TPU 95A (flexible, easy to demold) or the frame parts in PETG. The cast photos above show the TPU mold.
+Any FDM printer works. For the candle holder and the wax candle you print the master and the cup in PLA or PETG, and you need two-part silicone. Ice cube tray and chocolate mold use PETG frames. The optional TPU 95A mold of the candle holder was hard to demold. The cast photos above show it.
 
 ### Is it free and open source?
 
@@ -116,15 +122,17 @@ The app stores downloaded data in `cache/`. The second run in the same area is f
 
 ### The five modes
 
-Candle holder: a one-piece mold for concrete or cement, with the terrain upside down at the bottom of the mold. You set the shape (circle, polygon, rectangle), the size, the scale and the vertical exaggeration (fixed, or automatic from the total height). You can place any number of candles freely, or let the app put them on flat, low spots. All edges (rim, candle hole rim, candle hole floor, corners) are rounded. You set how much concrete stays below each candle hole (default 8 mm). If the terrain is too low for the hole depth, the app raises the whole surface, so no collar forms around the candle. The result shows by how much. The output is `Form.stl` and a preview of the cast as STL and image. The result shows how much concrete or cement you need (volume and weight, also with a 10 % reserve).
+Candle holder: a mold for concrete or cement, with the terrain upside down at the bottom of the mold. You set the shape (circle, polygon, rectangle), the size, the scale and the vertical exaggeration (fixed, or automatic from the total height). You can place any number of candles freely, or let the app put them on flat, low spots. All edges (rim, candle hole rim, candle hole floor, corners) are rounded. You set how much concrete stays below each candle hole (default 8 mm). If the terrain is too low for the hole depth, the app raises the whole surface, so no collar forms around the candle. The result shows by how much. The output is `Master.stl` and `Becher.stl` (silicone mold) or `Form.stl` (printed mold) and a preview of the cast as STL and image. The result shows how much concrete or cement you need (volume and weight, also with a 10 % reserve).
 
 Plaster saver (Expert section): the app also builds a rough, low-poly insert, `Insert.stl`, that you print in PETG or PLA and leave inside the cast. It keeps at least 5 mm of plaster (adjustable) to the sides and the terrain, and 10 mm to the candle holes. A removable holder, `Holder.stl`, rests on the mold rim. Its three pins keep the insert 3 mm (adjustable) below the fill level, so plaster covers it. Fill the mold half, dip the insert in on the holder, top up and weigh the holder down, because the insert floats. After setting, pull the holder off and fill the three small holes in the underside.
 
-Proven in the first cast (photos above): print the mold in TPU 95A. A storm lighter burns off the fine TPU strings before casting. Put Glorex mold release agent on the inside. Cast with Raysin 200. A massage gun held against the mold vibrates the air bubbles out.
+First cast (photos above) with a TPU mold: print the mold in TPU 95A. A storm lighter burns off the fine TPU strings before casting. Put Glorex mold release agent on the inside. Cast with Raysin 200. A massage gun held against the mold vibrates the air bubbles out.
 
-Wax candle: a one-piece mold for a candle in the shape of a mountain. The terrain lies upside down at the bottom of the mold, and the wick runs through a small hole under the summit. The first wick sits in the middle. Drag it under a summit, or add more wicks with + Wick, one for each summit. A rounded ring around the mountain catches melted wax. A checkbox switches the ring off. Then the foot of the mountain is no longer round and follows the valleys. In the Expert section you set the width of the ring (x) and the thickness of the wax under it (y). The base height sets the height of the flat rim and of the foot of the mountain. With the ring on, the app levels the ground around the mountain. It takes the smooth surface of the surrounding terrain away, so the foot is not steep. The shapes keep your exaggeration, but the mountain is lower than the full height from the valley floor. Raise the exaggeration if you want it taller. The result shows how much wax you need and how long the wick must be. A PDF guide leads you from printing to the finished candle. This mode is new and not yet cast in real life.
+Wax candle: a mold for a candle in the shape of a mountain. The terrain lies upside down at the bottom of the mold, and the wick runs through a small hole under the summit. The first wick sits in the middle. Drag it under a summit, or add more wicks with + Wick, one for each summit. A rounded ring around the mountain catches melted wax. A checkbox switches the ring off. Then the foot of the mountain is no longer round and follows the valleys. In the Expert section you set the width of the ring (x) and the thickness of the wax under it (y). The base height sets the height of the flat rim and of the foot of the mountain. With the ring on, the app levels the ground around the mountain. It takes the smooth surface of the surrounding terrain away, so the foot is not steep. The shapes keep your exaggeration, but the mountain is lower than the full height from the valley floor. Raise the exaggeration if you want it taller. The result shows how much wax you need and how long the wick must be. A PDF guide leads you from printing to the finished candle. This mode is new and not yet cast in real life.
 
-Hollow mold (candle holder and wax candle): you choose the mold type, hollow with a cross (default) or full like a solid block. The hollow mold is a thin shell that follows the terrain. Two crossing ribs underneath stiffen it and let it stand. It stays open between the ribs. This saves printing material and the mold bends more easily when you take out the cast. The outside is low poly (3 mm by default). Print the mold with tree supports. In the Expert section you set the wall thickness and the low poly size of the outside. This is new and not yet printed or cast in real life.
+Silicone mold (candle holder and wax candle, default): you print two parts in PLA or PETG, the master and the cup. The master is the cast itself, with a flat flange on its base. The cup is the negative of the mold. Pour about three quarters of the silicone into the cup. Press the master in. The flange drops into a pocket in the cup rim. This centers the master all around and stops it at the fill level. A tab on the flange and a notch in the pocket stop it from turning. Two holes in the flange let the silicone rise and let the air out. After curing, pull the master off and lift the silicone mold out of the cup. The mold looks like the hollow TPU mold: a shell that follows the terrain, with a low poly outside and a cross of two ribs underneath. Shell, rim and ribs have the same thickness, the silicone wall (6 mm by default). The result shows how much silicone you need. Print both parts with about 10 % infill. Sand the master and seal it, because layer lines show in the silicone. The candle holes become silicone pegs, where an air bubble can stay. Press the master in slowly. This is new and not yet cast in real life.
+
+Hollow mold (candle holder and wax candle): in the mold type you can still choose hollow with cross or full like a solid block. These are printed molds, best in TPU. The hollow mold is a thin shell that follows the terrain. Two crossing ribs underneath stiffen it and let it stand. It stays open between the ribs. The outside is low poly (3 mm by default). Print the mold with tree supports. In the Expert section you set the wall thickness and the low poly size of the outside. TPU molds were hard to demold in the first cast.
 
 Low poly: every 3D mode has a Low poly slider from 0 to 50 mm. 0 keeps the original terrain. A larger value rebuilds the terrain from a coarser grid, so the surface shows flat facets and the files get smaller.
 

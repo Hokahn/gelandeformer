@@ -362,5 +362,20 @@
  "Rinne, die das Wachs auffängt": "Ring that catches the wax",
  "Formart": "Mold type",
  "hohl mit Kreuz": "hollow with cross",
- "voll (massiv)": "full (solid)"
+ "voll (massiv)": "full (solid)",
+ "Master.stl": "Master.stl",
+ "Becher.stl": "Cup.stl",
+ "Master (drucken)": "Master (print)",
+ "Becher (drucken)": "Cup (print)",
+ "Silikon (gegossen)": "Silicone (cast)",
+ "Silikonwand (Schale, Rand, Rippen)": "Silicone wall (shell, rim, ribs)",
+ "Silikon: Master und Becher": "Silicone: master and cup",
+ "drucken: PLA oder PETG, flache Seite unten, 4 Wände, 10 % Füllung. Oberfläche glätten und mit Lack versiegeln, sonst zeichnen sich die Druckschichten im Silikon ab.": "print: PLA or PETG, flat side down, 4 walls, 10 % infill. Smooth the surface and seal it with varnish, or the layer lines show in the silicone.",
+ "drucken: PLA oder PETG, Öffnung nach oben, ohne Stützen, 3 Wände, 10 % Füllung.": "print: PLA or PETG, opening up, no supports, 3 walls, 10 % infill.",
+ "Master und Becher drucken. Den Master schleifen und mit Klarlack oder Grundierung versiegeln, dann dünn Trennmittel auftragen. Auch den Becher innen mit Trennmittel einstreichen.": "Print the master and the cup. Sand the master and seal it with clear varnish or primer, then apply a thin coat of release agent. Brush release agent inside the cup too.",
+ "Zweikomponenten-Silikon ({v} cm³, mit Reserve etwa {r} cm³) nach Packungsangabe anmischen und möglichst entgasen.": "Mix two-part silicone ({v} cm³, about {r} cm³ with a reserve) as the pack says and degas it if you can.",
+ "Etwa drei Viertel des Silikons in den Becher giessen. Den Master mit dem Dorn an der Kerbe im Becherrand ausrichten und langsam eindrücken, bis der Flansch in der Tasche aufliegt. Das Silikon steigt durch die beiden Löcher im Flansch. Mit dem Rest bis zum Rand nachfüllen.": "Pour about three quarters of the silicone into the cup. Line up the tab of the master with the notch in the cup rim and press the master in slowly until the flange sits in the pocket. The silicone rises through the two holes in the flange. Top up with the rest.",
+ "Das Silikon nach Packungsangabe aushärten lassen. Dann den Master am Flansch senkrecht abziehen und die Silikonform aus dem Becher heben. Sie sieht aus wie die Form in der Vorschau und steht auf ihren Rippen.": "Let the silicone cure as the pack says. Then pull the master straight off at the flange and lift the silicone mold out of the cup. It looks like the mold in the preview and stands on its ribs.",
+ "Die Form besteht aus Silikon und hält warmes Wachs gut aus.": "The mold is silicone and takes warm wax well.",
+ "Silikon (Master und Becher drucken)": "Silicone (print master and cup)"
 }

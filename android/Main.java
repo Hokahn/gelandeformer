@@ -201,7 +201,7 @@ public class Main extends Activity {
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 if (!"127.0.0.1".equals(u.getHost())) {
-                    startActivity(new Intent(Intent.ACTION_VIEW, u));
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (android.content.ActivityNotFoundException e) { } // no mail app
                     return true;
                 }
                 // both apps are a single page: every other local address is a result file

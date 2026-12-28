@@ -4,6 +4,10 @@ Last changed: 28 December 2026
 
 This policy covers the Geländeformer app for Android, published by Hokahn.
 
+## Who is responsible
+
+Hokahn, a private developer in Switzerland. The full name is shown in the developer entry on Google Play, together with the contact e-mail address.
+
 ## What the developer collects
 
 Nothing. The app has no account, no ads and no tracking. The developer runs no server for the app and receives no data from it.

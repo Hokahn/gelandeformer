@@ -30,6 +30,8 @@ The app needs maps and elevation data from the internet. Each service receives y
 
 The app does not read the location of your phone. These services have their own privacy rules.
 
+Countries: these services run in Switzerland, the European Union, the United Kingdom, the United States and other countries.
+
 ## Contact
 
 Open an issue at <https://github.com/Hokahn/gelandeformer/issues>.

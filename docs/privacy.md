@@ -30,7 +30,7 @@ The app needs maps and elevation data from the internet. Each service receives y
 
 The app does not read the location of your phone. These services have their own privacy rules.
 
-Countries: these services run in Switzerland, the European Union, the United Kingdom, the United States and other countries.
+Countries: these services run in Switzerland, the European Union, the United Kingdom, the United States and Russia (maps.mail.ru, used only if the other peak name services do not answer).
 
 ## Contact
 

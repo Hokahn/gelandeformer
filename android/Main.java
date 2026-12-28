@@ -3,12 +3,17 @@ package app.shell;
 import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Insets;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
@@ -42,6 +47,7 @@ public class Main extends Activity {
         super.onCreate(state);
         requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);  // the page has its own title
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);  // jobs take minutes
+        if (Build.VERSION.SDK_INT >= 35) keepClearOfSystemBars();
         TextView status = new TextView(this);
         status.setPadding(48, 96, 48, 48);
         status.setTextSize(16);
@@ -62,6 +68,21 @@ public class Main extends Activity {
                 say(status, "Start fehlgeschlagen:\n" + e.getMessage() + "\n\n" + logTail());
             }
         }).start();
+    }
+
+    /** Android 15 draws apps behind the status bar, navigation bar and keyboard. */
+    private void keepClearOfSystemBars() {
+        findViewById(android.R.id.content).setOnApplyWindowInsetsListener((v, insets) -> {
+            Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()
+                    | WindowInsets.Type.ime());
+            v.setPadding(i.left, i.top, i.right, i.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        int dark = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS  // dark icons on the light theme
+                | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        getWindow().getInsetsController().setSystemBarsAppearance(night ? 0 : dark, dark);
     }
 
     private void say(TextView v, String text) {

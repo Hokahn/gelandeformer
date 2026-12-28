@@ -1,6 +1,6 @@
 """Builds the Android APK: a WebView shell around the unchanged app, run in a small Linux system.
 
-python android/build.py [arm64|x86_64]     (x86_64 is for the emulator)
+python android/build.py [arm64|x86_64] [aab]     (x86_64 is for the emulator, aab adds the bundle for Google Play)
 Needs the Android SDK (build-tools, one platform), a JDK and uv. Nothing is installed.
 """
 import copy, hashlib, io, json, lzma, os, secrets, shutil, subprocess, sys, tarfile, urllib.request, zipfile
@@ -16,6 +16,8 @@ KEYS = Path(os.environ.get('APK_KEYS') or Path.home() / 'Documents/App-Schluesse
 PY = 'https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-{}-unknown-linux-gnu-install_only_stripped.tar.gz'
 UBUNTU = 'https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-{}.tar.gz'
 TERMUX = 'https://packages.termux.dev/apt/termux-main/'
+BUNDLETOOL = 'https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar'
+BUNDLETOOL_SHA = 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29'
 ARCH = {
     'arm64': dict(cpu='aarch64', ubuntu='arm64', abi='arm64-v8a', debs={
         'pool/main/p/proot/proot_5.1.107.106_aarch64.deb': '0ac16044ed235e085e9f18ad834ae96220ef46d60a81449b60a65aa18de7c5fa',
@@ -144,9 +146,9 @@ def runtime(arch):
     return target
 
 
-def keytool():
-    found = shutil.which('keytool')
-    return found or str(max(Path(os.environ['ProgramFiles'], 'Java').glob('jdk*/bin/keytool.exe')))
+def jdk(tool):
+    found = shutil.which(tool)
+    return found or str(max(Path(os.environ['ProgramFiles'], 'Java').glob(f'jdk*/bin/{tool}.exe')))
 
 
 def keystore():
@@ -154,13 +156,40 @@ def keystore():
     if not ks.exists():
         KEYS.mkdir(parents=True, exist_ok=True)
         pw.write_text(secrets.token_urlsafe(24), 'utf-8')
-        subprocess.run([keytool(), '-genkeypair', '-keystore', str(ks), '-storepass:file', str(pw), '-alias', 'app',
+        subprocess.run([jdk('keytool'), '-genkeypair', '-keystore', str(ks), '-storepass:file', str(pw), '-alias', 'app',
                         '-keyalg', 'RSA', '-keysize', '4096', '-validity', '10000', '-dname', 'CN=Hokahn'], check=True)
         print('new signing key in', KEYS, '- keep it, updates need it')
     return ks, pw
 
 
-def build(arch):
+def bundle(work, apk, link):
+    """The .aab for Google Play: same content as the APK, resources in protobuf form."""
+    # --exclude-sources: resources.pb would otherwise carry the build PC's folder, with the user name
+    run(*link, '--proto-format', '--exclude-sources', '-o', work / 'proto.apk')
+    with zipfile.ZipFile(work / 'proto.apk') as proto, zipfile.ZipFile(apk) as src, \
+            zipfile.ZipFile(work / 'module.zip', 'w') as z:
+        for i in proto.infolist():
+            name = 'manifest/' + i.filename if i.filename == 'AndroidManifest.xml' else i.filename
+            z.writestr(name, proto.read(i), zipfile.ZIP_DEFLATED)
+        for i in src.infolist():
+            if i.filename.startswith(('lib/', 'assets/')) or i.filename == 'classes.dex':
+                name = 'dex/' + i.filename if i.filename == 'classes.dex' else i.filename
+                z.writestr(name, src.read(i), i.compress_type)
+    # proot is started as a program, so Android must unpack the libraries to disk
+    (work / 'BundleConfig.json').write_text(json.dumps({
+        'optimizations': {'uncompressNativeLibraries': {'enabled': False}},
+        'compression': {'uncompressedGlob': ['assets/runtime.bin']}}), 'utf-8')
+    aab = apk.with_suffix('.aab')
+    run(jdk('java'), '-jar', fetch(BUNDLETOOL, BUNDLETOOL_SHA), 'build-bundle', f"--modules={work / 'module.zip'}",
+        f"--config={work / 'BundleConfig.json'}", f'--output={aab}', '--overwrite')
+    ks, pw = keystore()
+    run(jdk('jarsigner'), '-keystore', ks, '-storepass:file', pw, aab, 'app')
+    for f in ('proto.apk', 'module.zip'):
+        (work / f).unlink()
+    print(f'{aab} ({aab.stat().st_size / 1e6:.0f} MB)')
+
+
+def build(arch, aab=False):
     tools = max((SDK / 'build-tools').iterdir())
     android = max((SDK / 'platforms').iterdir()) / 'android.jar'
     work = OUT / arch
@@ -199,10 +228,11 @@ def build(arch):
     (icon / 'mipmap-xxxhdpi').mkdir()
     shutil.copy(HERE / 'icon.png', icon / 'mipmap-xxxhdpi/icon_fg.png')
     run(tools / 'aapt2.exe', 'compile', '--dir', icon, '-o', work / 'res.zip')
-    # targetSdk 28: newer targets forbid running programs from the app folder, which proot needs
-    run(tools / 'aapt2.exe', 'link', '-I', android, '--manifest', manifest, '-o', work / 'base.apk',
-        '--min-sdk-version', '29', '--target-sdk-version', '28',
-        '--version-code', CFG['versionCode'], '--version-name', CFG['version'], work / 'res.zip')
+    # Target 36 works with proot: it runs from the native library folder and only maps the unpacked files
+    link = [tools / 'aapt2.exe', 'link', '-I', android, '--manifest', manifest,
+            '--min-sdk-version', '29', '--target-sdk-version', '36',
+            '--version-code', CFG['versionCode'], '--version-name', CFG['version'], work / 'res.zip']
+    run(*link, '-o', work / 'base.apk')
     with zipfile.ZipFile(work / 'base.apk', 'a') as z:
         z.write(work / 'classes.dex', 'classes.dex', zipfile.ZIP_DEFLATED)
         for name, data in native_libs(arch).items():
@@ -214,11 +244,13 @@ def build(arch):
     apk = OUT / f"{CFG['file']}-{CFG['version']}-{arch}.apk"
     run(tools / 'apksigner.bat', 'sign', '--ks', ks, '--ks-pass', f'file:{pw}', '--v4-signing-enabled', 'false',
         '--out', apk, work / 'aligned.apk')
+    if aab:
+        bundle(work, apk, link)
     for f in ('base.apk', 'aligned.apk', 'runtime.tar.gz'):
         (work / f).unlink()
     print(f'{apk} ({apk.stat().st_size / 1e6:.0f} MB)')
 
 
 if __name__ == '__main__':
-    for arch in sys.argv[1:] or ['arm64']:
-        build(arch)
+    for arch in [a for a in sys.argv[1:] if a != 'aab'] or ['arm64']:
+        build(arch, 'aab' in sys.argv)

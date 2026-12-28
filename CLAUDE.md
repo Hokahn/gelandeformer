@@ -28,6 +28,8 @@ A new parameter needs: the `DEFAULTS` of its module, a field in `F`, entries in 
 
 `python android/build.py arm64 x86_64` builds the APK: a WebView shell (`android/Main.java`) starts the unchanged server in a proot Linux system on the phone. `android/build.py` and `Main.java` are identical in the Enclosure Generator repository, so change both. The signing key is outside the repository in `Documents/App-Schluessel`; updates need it. Candle holder needs up to 2.7 GB of memory. Tested on the x86_64 emulator only.
 
+The target is Android 16 (API 36). proot works there because it runs from the native library folder. `python android/build.py arm64 aab` also builds the bundle for Google Play. Raise `version` and `versionCode` in `android/app.json` for each release. Store texts and pictures are in `docs/play/`, the privacy policy is `docs/privacy.md`. Update it when the app asks a new service.
+
 ## Pitfalls that already caused bugs
 
 - Copernicus tiles leave a thin strip of missing pixels at the seams (1° lines, for example 8°E at the Eiger). `dem._close_seams` interpolates it. Filling it from Terrain Tiles leaves a trench of tens of metres.

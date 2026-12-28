@@ -7,3 +7,5 @@ ausgabe/
 build/
 dist/
 *.spec
+android/.cache/
+android/out/

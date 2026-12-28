@@ -6,6 +6,7 @@ let mode = 'kerze';
 let S = {};                   // state per mode
 const STORE = 'gelaendeformer-v1';
 
+if (/Android/.test(navigator.userAgent)) $('#theme option[value=system]').dataset.i18n = 'Wie das System';
 // ---------------------------------------------------------------- language
 // German is the source language. T maps German text -> current language (lang/<code>.json, served by /api/lang).
 let T = {}, LANG = 'de';
@@ -582,7 +583,7 @@ function showResult(folder, r) {
     + `<b>${t('Dateien')}</b>` + Object.entries(r.files).map(([k, f]) => `<a href="/ausgabe/${folder}/${f}" download>${k}</a>`).join('')
     + (r.info.Wuerfel ? `<br><b>${t('Berge')}</b>` + [...new Set(r.info.Wuerfel.map(w =>  // each mountain once, also when repeated
         `<div class="hint">${w.name}: ${w.Massstab}, ${nf(w.Ueberhoehung, 2)}×, ${t('Sockel {b} mm', { b: nf(w.Sockel_mm, 1) })}</div>`))].join('') : '');
-  setTimeout(() => map.invalidateSize(), 50);
+  setTimeout(() => { map.invalidateSize(); if (matchMedia('(max-width: 700px)').matches) $('#result').scrollIntoView(); }, 50);
 }
 $('#ropen').onclick = () => fetch('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder: lastFolder, lang: LANG }) });
 $('#rclose').onclick = () => { $('#result').hidden = true; setTimeout(() => map.invalidateSize(), 50); };

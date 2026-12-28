@@ -78,3 +78,17 @@ main { flex: 1; min-width: 0; position: relative; display: flex; flex-direction:
 [data-theme="dark"] .leaflet-control-attribution { background: rgba(35, 38, 43, .8); color: var(--muted); }
 [data-theme="dark"] .leaflet-control-attribution a { color: var(--link); }
 [data-theme="dark"] .leaflet-container { background: #2b2f35; }
+/* phones: settings on top, map and results below */
+@media (max-width: 700px) {
+  html, body { height: auto; }
+  body { display: block; }
+  #panel { width: auto; min-width: 0; border-right: 0; }
+  #scroll { overflow: visible; }
+  main { border-top: 1px solid var(--border); }
+  #map { flex: none; height: 60vh; }  /* leaves room to scroll past: a swipe on the map moves the map */
+  footer { position: sticky; bottom: 0; z-index: 1000; }
+  #result { height: 80vh; }
+  #result .body { flex-direction: column; }
+  #rimg { min-height: 0; }
+  #rfiles { width: auto; max-height: 40%; border-left: 0; }
+}

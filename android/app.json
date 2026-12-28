@@ -1,0 +1,15 @@
+{
+  "iconColor": "#1f3a5f",
+  "name": "Geländeformer",
+  "file": "Gelaendeformer",
+  "package": "io.github.hokahn.gelaendeformer",
+  "version": "2.3.0",
+  "versionCode": 1,
+  "port": 8765,
+  "debs": ["libexpat1"],
+  "requirements": "requirements.txt",
+  "sources": {"app": "app"},
+  "cmd": ["app/server.py"],
+  "keep": ["ausgabe", "cache"],
+  "css": "#ropen{display:none}"
+}

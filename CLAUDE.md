@@ -24,6 +24,10 @@ A new parameter needs: the `DEFAULTS` of its module, a field in `F`, entries in 
 4. Build: `build_exe.bat` (needs `.venv`). With `--specpath` outside the repo, give absolute paths for `--add-data`, `--paths` and the script.
 5. Release: tag `vX.Y.Z` with `Gelaendeformer.exe` as asset. Publishing the release starts `.github/workflows/macos.yml`, which builds, tests and attaches the two macOS zip files.
 
+## Android
+
+`python android/build.py arm64 x86_64` builds the APK: a WebView shell (`android/Main.java`) starts the unchanged server in a proot Linux system on the phone. `android/build.py` and `Main.java` are identical in the Enclosure Generator repository, so change both. The signing key is outside the repository in `Documents/App-Schluessel`; updates need it. Candle holder needs up to 2.7 GB of memory. Tested on the x86_64 emulator only.
+
 ## Pitfalls that already caused bugs
 
 - Copernicus tiles leave a thin strip of missing pixels at the seams (1° lines, for example 8°E at the Eiger). `dem._close_seams` interpolates it. Filling it from Terrain Tiles leaves a trench of tens of metres.

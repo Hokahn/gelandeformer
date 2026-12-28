@@ -48,6 +48,19 @@ Materials and tools of this cast:
 - A storm lighter burns off the fine TPU strings before casting.
 - A massage gun, held against the mold, vibrates the air bubbles out of the fresh casting.
 
+## Android
+
+![The Android app: the settings and a finished mold](docs/android.jpg)
+
+1. Download the `arm64.apk` file from the [latest release](../../releases/latest) on your phone.
+2. Open it and allow the installation. Android may warn that the app was built for an older version.
+3. The first start takes a few minutes. The app unpacks a small Linux system.
+4. Downloaded files are in the Downloads folder of the phone.
+
+The app runs on the phone itself. It needs no PC. Large molds need much memory. Use a phone with 8 GB or more.
+
+Build it yourself with `python android/build.py`. You need the Android SDK, a JDK and uv. The APK contains [PRoot](https://github.com/termux/proot) (GPL 2.0), talloc (LGPL 3.0), Python and an Ubuntu base system.
+
 ## Download and install (Windows)
 
 1. Download `Gelaendeformer.exe` from the [latest release](../../releases/latest). Put it in its own folder.

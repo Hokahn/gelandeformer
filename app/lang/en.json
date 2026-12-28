@@ -381,17 +381,5 @@
  "Silikon (Master und Becher drucken)": "Silicone (print master and cup)",
  "Unterstütze mich auf Ko-fi": "Support me on Ko-fi",
  "Daten und Lizenzen": "Data and licences",
- "Datenschutz": "Privacy",
- "Stand: 28. Dezember 2026": "Last changed: 28 December 2026",
- "Verantwortlich: Hokahn, privater Entwickler in der Schweiz. Voller Name und Kontakt-E-Mail stehen im Entwicklereintrag bei Google Play.": "Responsible: Hokahn, a private developer in Switzerland. The full name and the contact e-mail address are shown in the developer entry on Google Play.",
- "Der Entwickler sammelt nichts. Kein Konto, keine Werbung, kein Tracking, und er betreibt für die App keinen Server.": "The developer collects nothing. No account, no ads, no tracking, and the developer runs no server for this app.",
- "Die App rechnet auf dem Handy. Einstellungen, Höhendaten und Ergebnisse liegen in der App, exportierte Dateien im Ordner Downloads. Beim Deinstallieren werden die Daten in der App gelöscht. Die Android-Sicherung ist aus.": "The app calculates on the phone. Settings, elevation data and results are stored in the app, exported files go to Downloads. Uninstalling deletes the data inside the app. Android backup is off.",
- "Karten und Höhendaten kommen aus dem Internet. Jeder Dienst erhält deine IP-Adresse und die Anfrage:": "Maps and elevation data come from the internet. Each service receives your IP address and the request:",
- "OpenTopoMap, OpenStreetMap, swisstopo: den Kartenausschnitt, den du ansiehst.": "OpenTopoMap, OpenStreetMap, swisstopo: the part of the map you look at.",
- "Nominatim (OpenStreetMap): den Text deiner Ortssuche.": "Nominatim (OpenStreetMap): the text you type in the place search.",
- "swisstopo, Copernicus und Terrain Tiles auf Amazon Web Services: das gewählte Gebiet, für Höhendaten.": "swisstopo, Copernicus and Terrain Tiles on Amazon Web Services: the area you choose, for elevation data.",
- "Wikidata, sonst Overpass-Server (overpass-api.de, private.coffee, kumi.systems, maps.mail.ru): das gewählte Gebiet, für Gipfelnamen.": "Wikidata, and if it does not answer Overpass servers (overpass-api.de, private.coffee, kumi.systems, maps.mail.ru): the area you choose, for peak names.",
- "unpkg: eine Anfrage für die Kartenbibliothek.": "unpkg: a request for the map library.",
- "Den Standort deines Handys liest die App nicht. Die Dienste haben eigene Datenschutzregeln. Sie laufen in der Schweiz, der EU, Grossbritannien, den USA und Russland (maps.mail.ru, nur wenn die anderen Gipfeldienste nicht antworten).": "The app does not read the location of your phone. These services have their own privacy rules. They run in Switzerland, the European Union, the United Kingdom, the United States and Russia (maps.mail.ru, only if the other peak name services do not answer).",
- "Feedback: Schreibst du über den Feedback-Knopf eine E-Mail, erhält der Entwickler deine Adresse und deine Nachricht über Google (Gmail) und nutzt sie nur zum Antworten.": "Feedback: if you write an e-mail with the Feedback button, the developer receives your address and your message through Google (Gmail), and uses them only to answer."
+ "Datenschutz": "Privacy"
 }

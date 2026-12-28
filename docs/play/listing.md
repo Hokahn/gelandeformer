@@ -62,8 +62,7 @@ Höhendaten: swisstopo in der Schweiz, Copernicus weltweit.
 ## Settings in the Play Console
 
 - Category: Tools. Free, no ads, no in-app purchases.
-- Privacy policy: `https://github.com/Hokahn/gelandeformer/blob/main/docs/privacy.md`
-- Website: `https://github.com/Hokahn/gelandeformer`
+- Privacy policy: `https://apps.spiel-server.workers.dev/gelaendeformer`
 - Contact email: your developer email (not stored here).
 - Target audience: 18 and over is the simplest choice (no rules for children).
 - App access: everything works without sign-in.

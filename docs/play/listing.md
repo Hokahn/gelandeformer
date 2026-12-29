@@ -68,7 +68,7 @@ Höhendaten: swisstopo in der Schweiz, Copernicus weltweit.
 - App access: everything works without sign-in.
 - Content rating questionnaire: category "Utility", answer no to violence, sex, gambling, user content and location sharing.
 - Data safety: the developer collects nothing. The place search text and the chosen map area go to outside services (see the privacy policy). Declare this as "In-app search history", shared, not collected by the developer, needed for app functionality, encrypted in transit. You sign this form, so read it before you send it.
-- Signing: in "App signing" choose to use your own key (export with Google's PEPK tool from `Documents/App-Schluessel`) if the Play version and the GitHub APK shall be able to replace each other. Otherwise let Google create the key.
+- Signing: in "App signing" choose to use your own key (export with Google's PEPK tool from `Documents/Apps/Schluessel/App-Schluessel`) if the Play version and the GitHub APK shall be able to replace each other. Otherwise let Google create the key.
 
 ## Before production
 

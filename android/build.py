@@ -11,7 +11,7 @@ REPO = HERE.parent
 CACHE, OUT = HERE / '.cache', HERE / 'out'
 CFG = json.loads((HERE / 'app.json').read_text('utf-8'))
 SDK = Path(os.environ.get('ANDROID_HOME') or Path(os.environ['LOCALAPPDATA']) / 'Android/Sdk')
-KEYS = Path(os.environ.get('APK_KEYS') or Path.home() / 'Documents/App-Schluessel')  # outside the repo
+KEYS = Path(os.environ.get('APK_KEYS') or Path.home() / 'Documents/Apps/Schluessel/App-Schluessel')  # outside the repo
 
 PY = 'https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-{}-unknown-linux-gnu-install_only_stripped.tar.gz'
 UBUNTU = 'https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.5-base-{}.tar.gz'
